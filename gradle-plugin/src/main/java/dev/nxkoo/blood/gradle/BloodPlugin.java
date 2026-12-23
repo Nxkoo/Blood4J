@@ -29,8 +29,11 @@ public final class BloodPlugin implements Plugin<Project> {
         ext.getTargets().convention(List.of(windows ? "windows-x86_64" : "linux-x86_64"));
         ext.getDockerImage().convention(env.environmentVariable("BLOOD4J_IMAGE")
             .orElse(windows ? "blood4j-compiler:0.0.19" : ""));
+        var local = env.fileContents(layout.getProjectDirectory().file("local.properties")).getAsText()
+            .map(text -> text.lines().filter(line -> line.startsWith("blood4j.llvmBin="))
+                .map(line -> line.substring(line.indexOf('=') + 1).strip()).findFirst().orElse(""));
         ext.getLlvmBin().convention(env.environmentVariable("BLOOD4J_LLVM_BIN")
-            .orElse(env.gradleProperty("blood4j.llvmBin")).orElse(""));
+            .orElse(env.gradleProperty("blood4j.llvmBin")).orElse(local).orElse(""));
         ext.getBloodExecutable().convention("blood");
         ext.getClangExecutable().convention("clang");
 
@@ -39,14 +42,34 @@ public final class BloodPlugin implements Plugin<Project> {
         var build = layout.getBuildDirectory();
         var nativeBuild = tasks.register("compileBlood", CompileBlood.class, task -> {
             configure(task, ext, "Compile the Blood package and verify its ABI.");
+            task.mustRunAfter("clean");
             task.getDestination().set(build.dir("blood4j/native"));
-            task.getInputs().dir(ext.getSourceDirectory()).withPropertyName("bloodSources")
+            task.getInputs().files(ext.getSourceDirectory().getAsFileTree().matching(f -> f.exclude("**/.blood/**")))
+                .withPropertyName("bloodSources")
                 .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE);
+            task.getInputs().property("compilerIdentity", ext.getDockerImage().flatMap(image -> {
+                if (!image.isBlank()) {
+                    return env.exec(e -> e.commandLine("docker", "image", "inspect", "--format={{.Id}}", image))
+                        .getStandardOutput().getAsText();
+                }
+                var compiler = env.exec(e -> e.commandLine(ext.getBloodExecutable().get(), "--version"));
+                var clang = env.exec(e -> e.commandLine(ext.getClangExecutable().get(), "--version"));
+                return compiler.getStandardOutput().getAsText().zip(clang.getStandardOutput().getAsText(), String::concat);
+            }));
+            if (windows) {
+                task.getInputs().property("linkerIdentity", ext.getLlvmBin().flatMap(bin -> {
+                    String prefix = bin.isBlank() ? "" : bin + java.io.File.separator;
+                    var cc = env.exec(e -> e.commandLine(prefix + "clang.exe", "--version"));
+                    var ld = env.exec(e -> e.commandLine(prefix + "lld-link.exe", "--version"));
+                    return cc.getStandardOutput().getAsText().zip(ld.getStandardOutput().getAsText(), String::concat);
+                }));
+            }
         });
         tasks.register("initBlood", InitBlood.class, task -> configure(task, ext, "Create a new Blood package."));
         tasks.register("bloodDoctor", BloodDoctor.class, task -> configure(task, ext, "Inspect native build tools."));
         var tests = tasks.register("bloodTest", BloodTest.class, task -> {
             configure(task, ext, "Run Blood package tests.");
+            task.mustRunAfter("clean");
             task.getInputs().dir(ext.getSourceDirectory());
         });
         tasks.named("check").configure(task -> task.dependsOn(tests));

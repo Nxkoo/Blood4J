@@ -9,7 +9,7 @@ blood="${6:-blood}"
 cc="${7:-clang}"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-cp -R "$src"/. "$work/"
+tar -C "$src" --exclude=.blood -cf - . | tar -C "$work" -xf -
 cd "$work"
 version="$("$blood" --version)"
 echo "$version"

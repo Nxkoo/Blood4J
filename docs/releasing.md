@@ -1,0 +1,36 @@
+# Release procedure
+
+## Local qualification
+
+Use JDK 25 and an x64 host with the [native build tools](building.md). Run the following commands on Windows from the repository root. Set `JAVA22_HOME` to a Java 22 installation.
+
+```powershell
+.\gradlew.bat clean build --warning-mode fail
+.\scripts\verify-portable.ps1 -Java22Home $env:JAVA22_HOME
+```
+
+Copy `build/contract` unchanged to Linux. Use `bash verification/run-linux.sh build/contract` with Java 22 and again with Java 25 on the path. The script verifies the Windows-built JAR checksums before launching either application. Check the results against [the support matrix](compatibility.md).
+
+For a compatibility rehearsal, keep a previously generated application JAR. Run it with the old runtime, then replace only the runtime on the classpath. Check identical output. Restore the original plugin version and repository, rebuild the consumer and confirm the old runtime is selected again.
+
+## Version and repository
+
+The Maven group and Gradle plugin ID are both `dev.nxkoo.blood`. Update `blood4jVersion` in `gradle.properties`, the two examples, the benchmark build and the README together. Keep the current and previous versions in separate staging directories when testing upgrades. Use `-PstagingDir=next` to publish locally under `build/next`.
+
+`./gradlew stage` writes a local Maven repository to `build/staging`. Inspect its POM files, plugin marker, Gradle module metadata, sources and Javadoc. The runtime has no third-party runtime dependency. The generator uses Gson at build time.
+
+## Signing
+
+The build reads an ASCII-armored OpenPGP private key from `BLOOD4J_SIGNING_KEY` and its passphrase from `BLOOD4J_SIGNING_PASSWORD`. Supply these through a trusted secret store only to the signing process. Use an isolated checkout after reviewing the sources. Never put signing material in the repository or in Gradle properties.
+
+```sh
+./gradlew --no-daemon --no-configuration-cache -PstagingDir=signed centralBundle
+```
+
+The archive in `build/bundles` contains the runtime and generator in Maven layout. Verify all detached signatures against the release public key and compare the checksums with the staged files. The build signs the plugin and marker in the local repository as well.
+
+## External release
+
+Before distributing publicly, verify ownership of the Maven namespace and plugin ID in the respective accounts, confirm the SCM URL, and check that the public key is available to consumers. Use the [Central Portal](https://central.sonatype.org/publish/publish-portal-upload/) for the library bundle. Once the generator coordinates resolve in Central, use the [Gradle Plugin Portal](https://docs.gradle.org/current/userguide/publishing_gradle_plugins.html) for the plugin.
+
+The Portal integration is opt-in. `./gradlew -PpreparePortal :gradle-plugin:tasks --all` lists the publishing task locally. The regular build, staging tasks and CI workflow do not upload releases. Never distribute artifacts signed with a disposable rehearsal key.

@@ -13,7 +13,7 @@ int answer = MathOps.add(20, 22);
 
 ## Quick start
 
-Install JDK 25 and the [native build tools](docs/building.md) for your platform. On Windows, run these commands in PowerShell from the repository root.
+Install JDK 25 and the [native build tools](docs/building.md) for your platform. Use Gradle 9.2.0 or later in the 9.x series. On Windows, run these commands in PowerShell from the repository root.
 
 ```powershell
 docker build -t blood4j-compiler:0.0.19 scripts
@@ -55,7 +55,7 @@ Configure the binding in `build.gradle.kts`.
 ```kotlin
 plugins {
     application
-    id("dev.nxkoo.blood") version "1.0.0-rc.1"
+    id("dev.nxkoo.blood") version "1.0.0"
 }
 
 application { mainClass.set("demo.Main") }
@@ -111,4 +111,4 @@ Keep the arena alive for the whole call. Blood functions must never retain or fr
 
 The application plugin configures native access for the classpath. Custom launchers must pass `--enable-native-access=ALL-UNNAMED`. Only load trusted libraries. A mismatched native ABI can crash the process.
 
-[Build instructions](docs/building.md) · [Apache License 2.0](LICENSE)
+[Build instructions](docs/building.md) · [Compatibility](docs/compatibility.md) · [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md) · [Apache License 2.0](LICENSE)

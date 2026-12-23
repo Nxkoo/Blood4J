@@ -19,7 +19,15 @@ public abstract class BindingTask extends DefaultTask {
     @Inject protected abstract FileSystemOperations getFiles();
 
     final Path input() { return getArtifacts().get().getAsFile().toPath(); }
-    final Abi readAbi() throws IOException { return Abi.read(input().resolve("linux-x86_64.json")); }
+    final Abi readAbi() throws IOException {
+        var abi = Abi.read(input().resolve("linux-x86_64.json"));
+        if (java.nio.file.Files.exists(input().resolve("windows-x86_64.json"))) {
+            var windows = Abi.read(input().resolve("windows-x86_64.json"));
+            if (!abi.equals(windows)) throw new IOException("Inconsistent cross-platform ABI for " + getModuleName().get());
+            windows.verifyWindows(input().resolve("windows-x86_64/exports.txt"));
+        }
+        return abi;
+    }
     final Path resetOutput() {
         var dir = getDestination().get().getAsFile().toPath();
         getFiles().delete(s -> s.delete(dir));

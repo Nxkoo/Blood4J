@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Standalone M1 proof. The Windows IR and Linux header use one compiler and source tree.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-${BLOOD4J_BUILD_ROOT:-$root/build}/native}"

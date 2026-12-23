@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.0.0
+
+- Ship Windows x64 and Linux x64 libraries together. Reject mismatched target signatures, missing resources and corrupt binaries before loading.
+- Check compiler and linker identities when deciding whether to rebuild a package.
+- Support Java 22 and 25 applications built with JDK 25. The plugin was exercised on Gradle 9.2.0 and 9.9.4.
+- Include sources, Javadoc, checksums and optional OpenPGP signatures in local Maven staging.
+
+The runtime accepts manifest format 1 from 0.1.0 and 0.2.0. To rebuild an application, update the plugin version and run a clean build. The plugin selects the matching runtime.
+
+## 0.2.0
+
+- Add a portable byte-processing example and cross-platform tests for array copy-back, native buffers and two libraries in one JVM.
+- Measure scalar calls, copied batches and borrowed memory with JMH.
+
+## 0.1.0
+
+- Compile Blood packages with Gradle and generate typed Java bindings from Clang declarations.
+- Load packaged libraries through Java FFM and expose recoverable failures as `BloodTrapException`.

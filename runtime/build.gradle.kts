@@ -21,7 +21,6 @@ val nativeDir = providers.environmentVariable("BLOOD4J_BUILD_ROOT")
     .map { file(it).resolve("native") }
     .orElse(rootProject.layout.projectDirectory.dir("build/native").asFile)
 
-// This task builds only the M1 test fixture. It is not part of the runtime JAR.
 val windows = System.getProperty("os.name").startsWith("Windows")
 val fixture = nativeDir.map {
     it.resolve(if (windows) "windows-x86_64/mathops.dll" else "linux-x86_64/libmathops.so")

@@ -1,0 +1,107 @@
+name: Verify Blood4J
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Install the pinned compiler
+        run: |
+          docker build -t blood4j-compiler:0.0.19 scripts
+          container=$(docker create blood4j-compiler:0.0.19 true)
+          docker cp "$container:/opt/blood" "$RUNNER_TEMP/blood"
+          docker rm "$container"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+      - name: Test plugin and prepare native inputs
+        run: |
+          ./gradlew --no-daemon build --warning-mode fail
+          bash scripts/compile-fixture.sh "$PWD/build/native" --windows-ir
+          tool=gradle-plugin/src/main/resources/dev/nxkoo/blood/gradle/compile.sh
+          for pair in hello:mathops bytes:bytes; do
+            name=${pair%:*}
+            bash "$tool" "$PWD/examples/$name/src/main/blood" "$PWD/build/package/$name" "${pair#*:}" build windows-x86_64
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-inputs
+          path: |
+            build/native
+            build/package
+          if-no-files-found: error
+
+  windows:
+    needs: compile
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-inputs
+          path: build
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        id: java22
+        with:
+          distribution: temurin
+          java-version: 22
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Link, package and test both libraries
+        shell: pwsh
+        env:
+          JAVA22_HOME: ${{ steps.java22.outputs.path }}
+          BLOOD4J_LLVM_BIN: 'C:\Program Files\LLVM\bin'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          ./scripts/link-windows.ps1
+          ./gradlew.bat stage :runtime:test :bindgen:test :gradle-plugin:validatePlugins -PprebuiltFixture
+          ./gradlew.bat :runtime:test -PprebuiltFixture "-PprobeJavaHome=$env:JAVA22_HOME"
+          foreach ($name in @('hello', 'bytes')) {
+            $module = if ($name -eq 'hello') { 'mathops' } else { 'bytes' }
+            $out = New-Item -ItemType Directory -Force -Path "examples/$name/build/blood4j"
+            Copy-Item "build/package/$name" "$out/native" -Recurse
+            ./scripts/link-windows.ps1 -NativeDir "$out/native" -Module $module
+            ./gradlew.bat -p "examples/$name" "-Pstaging=$PWD/build/staging" -Pportable -x compileBlood installDist
+          }
+          ./scripts/verify-portable.ps1 -SkipBuild -Java22Home $env:JAVA22_HOME
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: portable-contract
+          path: build/contract
+          if-no-files-found: error
+
+  linux:
+    needs: windows
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [22, 25]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: portable-contract
+          path: build/contract
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - run: bash verification/run-linux.sh build/contract

@@ -17,7 +17,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * An experimental host for trusted Blood 0.0.19 cdylibs. Each real path is loaded
+ * Loads trusted Blood 0.0.19 cdylibs. Each real path is loaded
  * once. The native runtime installs thread-exit callbacks, so the library must
  * remain mapped even after an individual Java session ends.
  */

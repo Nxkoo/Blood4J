@@ -14,6 +14,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 @org.gradle.work.DisableCachingByDefault(because = "Native tooling depends on the host environment")
@@ -75,12 +77,15 @@ public abstract class BloodTask extends DefaultTask {
             run("bash", script.toString(), source.toString(), out.toString(), module(), action,
                 targets, getBloodExecutable().get(), getClangExecutable().get());
         } else {
-            run("docker", "run", "--rm", "--pull", "never", "--network", "none", "--tmpfs", "/tmp:exec,size=2g",
+            var command = new ArrayList<>(List.of(
+                "docker", "run", "--rm", "--pull", "never", "--network", "none", "--tmpfs", "/tmp:exec,size=2g",
                 "--mount", "type=bind,src=" + source + ",dst=/src,readonly",
-                "--mount", "type=bind,src=" + script.getParent() + ",dst=/tools,readonly",
-                "--mount", "type=bind,src=" + out + ",dst=/out", image,
-                "bash", "/tools/compile.sh", "/src", "/out", module(), action, targets,
-                getBloodExecutable().get(), getClangExecutable().get());
+                "--mount", "type=bind,src=" + script.getParent() + ",dst=/tools,readonly"));
+            boolean test = action.equals("test");
+            if (!test) command.addAll(List.of("--mount", "type=bind,src=" + out + ",dst=/out"));
+            command.addAll(List.of(image, "bash", "/tools/compile.sh", "/src", test ? "/tmp/out" : "/out",
+                module(), action, targets, getBloodExecutable().get(), getClangExecutable().get()));
+            run(command.toArray(String[]::new));
         }
     }
 }
