@@ -16,8 +16,8 @@ if ($manifest -notcontains 'target: x86_64-pc-windows-msvc' -or $manifest -notco
 $out = (New-Item -ItemType Directory -Path (Join-Path $NativeDir 'windows-x86_64') -Force).FullName
 $obj = (New-Item -ItemType Directory -Path (Join-Path $out 'obj') -Force).FullName
 if ($LlvmBin) { $env:PATH = "$LlvmBin;$env:PATH" }
-$clang = (Get-Command clang.exe -CommandType Application).Source
-$linker = (Get-Command lld-link.exe -CommandType Application).Source
+$clang = (Get-Command clang.exe -CommandType Application | Select-Object -First 1).Source
+$linker = (Get-Command lld-link.exe -CommandType Application | Select-Object -First 1).Source
 if (!$env:VCToolsInstallDir -or $env:VSCMD_ARG_TGT_ARCH -ne 'x64') {
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -44,9 +44,11 @@ foreach ($signature in $signatures) {
     if (!($exports | Select-String -SimpleMatch $signature)) { throw "Missing Win64 signature: $signature" }
 }
 $exports | Set-Content -LiteralPath (Join-Path $out 'exports.txt')
+$codegen = @('-O3', '-ffp-contract=off', '-ffunction-sections', '-fdata-sections')
+if ($manifest -match '^cflags: .*?-march=x86-64-v3( |$)') { $codegen += '-march=x86-64-v3' }
 $objects = foreach ($unit in $units) {
     $file = Join-Path $obj ([IO.Path]::GetFileNameWithoutExtension($unit) + '.obj')
-    & $clang -c -O2 -Wno-override-module -fms-runtime-lib=dll --target=x86_64-pc-windows-msvc $unit -o $file
+    & $clang -c @codegen -Wno-override-module -fms-runtime-lib=dll --target=x86_64-pc-windows-msvc $unit -o $file
     if ($LASTEXITCODE -ne 0) { throw "Failed compiling $unit" }
     $file
 }

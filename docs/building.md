@@ -13,6 +13,8 @@ docker build -t blood4j-compiler:0.0.19 scripts
 
 If LLVM is outside the path, set `BLOOD4J_LLVM_BIN` to the directory containing `clang.exe` and `lld-link.exe`. The Docker image runs the Linux compiler without network access. Blood emits LLVM IR for Win64. Clang parses the C header for both targets, and the plugin compares the Windows declarations with the exported IR signatures before packaging the DLL.
 
+When the Blood manifest specifies `-march=x86-64-v3`, the Windows linker script compiles each shard with that same CPU target. It passes a fixed set of optimization flags to Clang. It never executes commands from the manifest.
+
 ## Linux x86-64
 
 Use glibc, Bash, Clang 18, LLD and Blood 0.0.19. Provide `blood` and `clang` on the path. To use the compiler image instead, set `BLOOD4J_IMAGE=blood4j-compiler:0.0.19` for consumer builds. The low-level runtime tests use a separate native fixture. On Linux with Docker, prepare it before the build.

@@ -25,6 +25,9 @@ public class BytesBenchmark {
         arena = Arena.ofConfined();
         segment = arena.allocate(Math.max(1, size)).asSlice(0, size);
         segment.copyFrom(MemorySegment.ofArray(bytes));
+        long expected = javaLoop();
+        if (arrayCopy() != expected || borrowed() != expected || checkedLoop() != expected)
+            throw new AssertionError("Unexpected count for size " + size);
     }
 
     @TearDown public void release() { arena.close(); }
@@ -43,6 +46,7 @@ public class BytesBenchmark {
 
     @Benchmark public long arrayCopy() { return ByteOps.countNonZero(bytes); }
     @Benchmark public long borrowed() { return ByteOps.countNonZero(segment); }
+    @Benchmark public long checkedLoop() { return ByteOps.checkedCount(segment); }
 
     @Benchmark public long prepareAndCall() {
         try (var a = Arena.ofConfined()) {

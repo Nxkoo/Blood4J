@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Use the Blood target's x86-64-v3 settings when compiling Windows IR. Select the first LLVM executable on the configured path when multiple installations are available.
+- Avoid allocating a list for a single byte slice and reuse the per-thread attachment marker. Session ownership and trap checks are unchanged.
+- Vectorize the byte-counting example and add direct FFM and native C controls to the benchmark suite.
+
 ## 1.0.0
 
 - Ship Windows x64 and Linux x64 libraries together. Reject mismatched target signatures, missing resources and corrupt binaries before loading.

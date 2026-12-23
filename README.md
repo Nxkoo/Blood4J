@@ -1,61 +1,98 @@
-# Blood4J
+<p align="center">
+  <img src="docs/assets/blood4j.svg" width="100%" alt="Blood4J — Native Blood libraries for Java">
+</p>
 
-Blood4J generates Java methods for native functions exported by [Blood](https://github.com/anomalyco/blood). The Gradle plugin builds the shared library, checks its ABI with Clang, and packages it alongside the generated classes. Applications run on Java 22 or later with the Foreign Function & Memory API.
+<p align="center">
+  <a href="https://github.com/Nxkoo/Blood4J/actions/workflows/verify.yml"><img alt="Build and tests" src="https://github.com/Nxkoo/Blood4J/actions/workflows/verify.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Nxkoo/Blood4J/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Nxkoo/Blood4J?color=e14855&amp;label=release"></a>
+  <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-48515c"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="examples">Examples</a> ·
+  <a href="docs/compatibility.md">Compatibility</a> ·
+  <a href="benchmarks">Benchmarks</a>
+</p>
+
+Blood4J turns [Blood](https://github.com/anomalyco/blood) exports into typed Java methods. Its Gradle plugin compiles the native code, checks the ABI with Clang and packages the libraries in your application JAR. Calls use Java's Foreign Function & Memory API.
+
+**Write one function in Blood.**
 
 ```blood
 @export("add")
 pub fn add(a: i32, b: i32) -> i32 { a + b }
 ```
 
+**Call it from Java.**
+
 ```java
-int answer = MathOps.add(20, 22);
+int answer = MathOps.add(20, 22);  // 42
 ```
 
 ## Quick start
 
-Install JDK 25 and the [native build tools](docs/building.md) for your platform. Use Gradle 9.2.0 or later in the 9.x series. On Windows, run these commands in PowerShell from the repository root.
+Build with JDK 25 and Gradle 9.2–9.9. Run the application on Java 22 or later. The [build guide](docs/building.md) covers LLVM, Docker and the Windows SDK.
+
+<details open>
+<summary><b>Windows x64</b> · PowerShell 7</summary>
 
 ```powershell
+git clone https://github.com/Nxkoo/Blood4J.git
+cd Blood4J
 docker build -t blood4j-compiler:0.0.19 scripts
-.\gradlew.bat stage
-.\gradlew.bat -p examples/hello "-Pstaging=$PWD/build/staging" run
+.\gradlew.bat -p examples/hello run
 ```
 
-On Linux x86-64 with Blood 0.0.19 and Clang 18 on the path, run the same example with the wrapper.
+If Clang and LLD are outside your PATH, set `$env:BLOOD4J_LLVM_BIN` to the directory containing both executables.
+
+</details>
+
+<details>
+<summary><b>Linux x64</b> · glibc</summary>
+
+With Blood 0.0.19 and Clang 18 on your PATH, run the same example.
 
 ```sh
-./gradlew stage
-./gradlew -p examples/hello -Pstaging="$PWD/build/staging" run
+git clone https://github.com/Nxkoo/Blood4J.git
+cd Blood4J
+./gradlew -p examples/hello run
 ```
 
-The example prints `42`. The local Maven repository under `build/staging` contains the plugin marker, plugin, generator and runtime.
+</details>
 
-## Add Blood to a Java application
+The [hello application](examples/hello) prints `42`. The [bytes application](examples/bytes) shows how to pass arrays and native memory to Blood.
 
-Add the local repository to both resolution blocks in `settings.gradle.kts`. Point `blood4jRepo` at the absolute path of the staging directory.
+## Installation
+
+Download the [local Maven repository for 1.0.1](https://github.com/Nxkoo/Blood4J/releases/download/v1.0.1/Blood4J-1.0.1-maven.zip) and extract it into `vendor/blood4j` in your project. The directory should contain `dev/nxkoo/blood`. You can also build the repository from source with `./gradlew stage` and use `build/staging`.
+
+In `settings.gradle.kts`, make the plugin and its runtime available to Gradle.
 
 ```kotlin
 pluginManagement {
     repositories {
-        maven { url = uri(providers.gradleProperty("blood4jRepo").get()) }
+        maven { url = uri("vendor/blood4j") }
         mavenCentral()
         gradlePluginPortal()
     }
 }
+
 dependencyResolutionManagement {
     repositories {
-        maven { url = uri(providers.gradleProperty("blood4jRepo").get()) }
+        maven { url = uri("vendor/blood4j") }
         mavenCentral()
     }
 }
 ```
 
-Configure the binding in `build.gradle.kts`.
+In `build.gradle.kts`, choose the package and class name for the generated bindings.
 
 ```kotlin
 plugins {
     application
-    id("dev.nxkoo.blood") version "1.0.0"
+    id("dev.nxkoo.blood") version "1.0.1"
 }
 
 application { mainClass.set("demo.Main") }
@@ -68,7 +105,7 @@ blood4j {
 }
 ```
 
-Run `./gradlew initBlood` to create the package in `src/main/blood`. The initial package exports `add`. Call it from `src/main/java/demo/Main.java`.
+Run `./gradlew initBlood` to create the starter package in `src/main/blood`. It exports `add`. Create `src/main/java/demo/Main.java` and run `./gradlew run`.
 
 ```java
 package demo;
@@ -82,33 +119,35 @@ public class Main {
 }
 ```
 
-Use `./gradlew run` for development, `./gradlew check` for Java and Blood tests, and `./gradlew installDist` to create an application with launch scripts. End users need only a compatible JVM and the operating system libraries for their target.
+## Passing data
 
-## Native calls
-
-The generator maps signed 32- and 64-bit integers, single and double precision floats, and void returns. A Blood export named `element_at` becomes `elementAt`. An unsupported signature stops the build.
-
-A recoverable Blood trap throws `dev.nxkoo.blood.BloodTrapException`. Its `symbol()` and `code()` identify the failed call. Call from a platform thread. The runtime reads the trap record before returning to Java.
-
-## Byte slices
-
-The [bytes example](examples/bytes) exports functions that read and modify buffers. Each accepts either a Java array or a native memory segment.
+A Blood function named `count_non_zero` becomes `countNonZero`. For byte slices the generator creates two overloads, one for Java arrays and one for native memory.
 
 ```java
 byte[] pixels = {0, 7, 0, -1};
-long count = ByteOps.countNonZero(pixels);
+long count = ByteOps.countNonZero(pixels);  // 2
 ByteOps.invert(pixels);
 ```
 
-| Blood parameter | `byte[]` | Native `MemorySegment` |
+| Blood type | Java type | Behavior |
 | --- | --- | --- |
-| `[u8]` | Copied into a temporary buffer | Borrowed for the call |
-| `mut [u8]` | Copied back only on success | Modified in place, including writes before a trap |
+| `i32`, `i64` | `int`, `long` | Signed integers |
+| `f32`, `f64` | `float`, `double` | Floating point |
+| `[u8]` | `byte[]` or `MemorySegment` | Arrays are copied. Native segments are borrowed for the call. |
+| `mut [u8]` | `byte[]` or `MemorySegment` | Arrays commit on success. Native writes are immediate. |
 
-Keep the arena alive for the whole call. Blood functions must never retain or free a borrowed pointer. The runtime rejects overlapping mutable slices, inaccessible segments and read-only destinations.
+Keep the arena alive until the call returns. Blood functions must never retain or free a borrowed pointer. The runtime rejects overlapping mutable slices, inaccessible segments and read-only destinations.
 
-## Deployment
+## Shipping an application
 
-The application plugin configures native access for the classpath. Custom launchers must pass `--enable-native-access=ALL-UNNAMED`. Only load trusted libraries. A mismatched native ABI can crash the process.
+| Command | Purpose |
+| --- | --- |
+| `./gradlew bloodDoctor` | Check native build tools |
+| `./gradlew check` | Run Java and Blood tests |
+| `./gradlew installDist` | Assemble the application, runtime and launch scripts |
 
-[Build instructions](docs/building.md) · [Compatibility](docs/compatibility.md) · [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md) · [Apache License 2.0](LICENSE)
+The default target is the host. To include both Windows and Linux x64 libraries, [build a portable distribution on Windows](docs/building.md#distribution). End users need a compatible JVM and the target system libraries.
+
+Use platform threads. Recoverable failures throw `BloodTrapException` with the native symbol and trap code. The Gradle application plugin enables native access for the classpath. Custom launchers need `--enable-native-access=ALL-UNNAMED`. Load only trusted native code.
+
+[Diagnostics](docs/compatibility.md#diagnostics) · [Changelog](CHANGELOG.md) · [Apache License 2.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

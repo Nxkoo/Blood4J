@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="236" viewBox="0 0 1120 236" role="img" aria-labelledby="title">
+  <title id="title">Blood4J — Native Blood libraries for Java</title>
+  <defs>
+    <clipPath id="frame"><rect width="1120" height="236" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1120" height="236" rx="18" fill="#121216"/>
+    <g fill="none" stroke-width="1.6">
+    <path d="M530 270 C680 270 680 -80 840 66 S1030 230 1180 -20" stroke="#682d3d"/>
+    <path d="M534 270 C685 258 682 -62 843 70 S1032 216 1180 -11" stroke="#973749"/>
+    <path d="M537 270 C689 246 684 -44 845 74 S1034 203 1180 -2" stroke="#cb4754"/>
+    <path d="M541 270 C694 235 685 -25 848 78 S1036 189 1180 7" stroke="#cb4754"/>
+    <path d="M545 270 C698 223 687 -7 851 82 S1038 175 1180 15" stroke="#f85c65"/>
+    <path d="M548 270 C703 211 689 11 854 86 S1040 162 1180 24" stroke="#f85c65"/>
+    <path d="M552 270 C707 199 691 29 856 91 S1042 148 1180 33" stroke="#f85c65"/>
+    <path d="M555 270 C712 187 693 47 859 95 S1044 135 1180 42" stroke="#ff9b8f"/>
+    <path d="M559 270 C716 175 695 65 862 99 S1046 121 1180 51" stroke="#ff9b8f"/>
+    <path d="M563 270 C721 164 696 84 865 103 S1048 107 1180 60" stroke="#ff9b8f"/>
+    <path d="M566 270 C725 152 698 102 867 107 S1050 94 1180 69" stroke="#ff9b8f"/>
+    <path d="M570 270 C730 140 700 120 870 111 S1053 80 1180 78" stroke="#ff9b8f"/>
+    <path d="M574 270 C735 128 702 138 873 115 S1055 66 1180 86" stroke="#ff9b8f"/>
+    <path d="M577 270 C739 116 704 156 875 119 S1057 53 1180 95" stroke="#ff9b8f"/>
+    <path d="M581 270 C744 105 705 175 878 123 S1059 39 1180 104" stroke="#ff9b8f"/>
+    <path d="M585 270 C748 93 707 193 881 127 S1061 25 1180 113" stroke="#ff9b8f"/>
+    <path d="M588 270 C753 81 709 211 884 131 S1063 12 1180 122" stroke="#ff9b8f"/>
+    <path d="M592 270 C757 69 711 229 886 136 S1065 -2 1180 131" stroke="#f85c65"/>
+    <path d="M595 270 C762 57 713 247 889 140 S1067 -15 1180 140" stroke="#f85c65"/>
+    <path d="M599 270 C766 45 715 265 892 144 S1069 -29 1180 148" stroke="#cb4754"/>
+    <path d="M603 270 C771 34 716 284 895 148 S1071 -43 1180 157" stroke="#cb4754"/>
+    <path d="M606 270 C775 22 718 302 897 152 S1073 -56 1180 166" stroke="#973749"/>
+    <path d="M610 270 C780 10 720 320 900 156 S1075 -70 1180 175" stroke="#973749"/>
+    </g>
+    <path fill="#ff5863" fill-rule="evenodd" d="M117 51C98 78 68 104 68 137a49 49 0 0 0 98 0c0-33-30-59-49-86zm-11 59-24 23 24 23 7-8-16-15 16-15zm22 0-7 8 16 15-16 15 7 8 24-23z"/>
+    <text font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="78" font-weight="700" x="199" y="132" letter-spacing="-3.5" fill="#fff9f6">Blood4J</text>
+    <text font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="23" x="204" y="172" fill="#cbc6cd">Native Blood libraries for Java</text>
+  </g>
+</svg>

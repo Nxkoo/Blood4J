@@ -57,7 +57,7 @@ public final class BloodLibrary {
         if (Thread.currentThread().isVirtual()) {
             throw new IllegalStateException("Blood trap state requires a platform thread");
         }
-        if (attached.get() != null) {
+        if (Boolean.TRUE.equals(attached.get())) {
             throw new IllegalStateException("Thread already attached to " + path);
         }
         try {
@@ -151,7 +151,7 @@ public final class BloodLibrary {
             } catch (Throwable t) {
                 throw propagate(t);
             } finally {
-                attached.remove();
+                attached.set(false);
             }
         }
     }

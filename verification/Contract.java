@@ -64,6 +64,14 @@ public final class Contract {
         byte[] all = new byte[256];
         for (int i = 0; i < all.length; i++) all[i] = (byte) i;
         compare(all);
+        byte[] large = new byte[1 << 20];
+        Arrays.fill(large, (byte) 0xff);
+        compare(large);
+        for (int size : new int[]{1, 7, 15, 16, 17, 31, 32, 33, 63, 64, 65}) {
+            byte[] boundary = new byte[size];
+            boundary[size - 1] = 1;
+            compare(boundary);
+        }
         for (int i = 0; i < 200; i++) {
             byte[] data = new byte[random.nextInt(16384)];
             random.nextBytes(data);
@@ -73,7 +81,7 @@ public final class Contract {
         expect(IllegalArgumentException.class, () -> ByteOps.copyBytes(data, data));
         expect(BloodTrapException.class, () -> ByteOps.invertThenFail(data, 3));
         check(Arrays.equals(data, new byte[]{1, 2}), "failed write copied back");
-        System.out.println("202 datasets, copied and borrowed");
+        System.out.println("214 datasets, copied and borrowed");
     }
 
     private static void compare(byte[] input) {

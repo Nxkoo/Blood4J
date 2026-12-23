@@ -1,0 +1,11 @@
+namespace bytes;
+
+// Preserve the 1.0.0 kernel as the control in the same shared library.
+@export("checked_count")
+pub fn checked_count(data: [u8]) -> i64 {
+    let count: i64 = 0
+    for value in data {
+        if value != 0 { count += 1 }
+    }
+    count
+}

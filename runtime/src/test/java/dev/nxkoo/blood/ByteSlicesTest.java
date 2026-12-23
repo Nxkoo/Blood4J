@@ -42,4 +42,19 @@ class ByteSlicesTest {
     @Test void refusesCorruptBytes() {
         assertThrows(IllegalStateException.class, () -> NativeModule.extract("bad.dll", new byte[]{3}, "0"));
     }
+
+    @Test void checksLaterSlicesAndCommitsAllOutputs() {
+        byte[] left = {1};
+        byte[] right = {2};
+        try (var buffers = new ByteSlices()) {
+            buffers.borrow(new byte[]{0}, false);
+            buffers.borrow(left, true).fill((byte) 4);
+            buffers.borrow(right, true).fill((byte) 5);
+            assertThrows(IllegalArgumentException.class, () -> buffers.borrow(left, false));
+            assertThrows(IllegalArgumentException.class, () -> buffers.borrow(right, true));
+            buffers.commit();
+        }
+        assertArrayEquals(new byte[]{4}, left);
+        assertArrayEquals(new byte[]{5}, right);
+    }
 }

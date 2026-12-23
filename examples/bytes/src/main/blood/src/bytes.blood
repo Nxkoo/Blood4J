@@ -3,11 +3,13 @@ namespace bytes;
 @export("non_zero")
 pub fn non_zero(value: i32) -> i32 { if value == 0 { 0 } else { 1 } }
 
+// A byte slice fits in i64 and each byte contributes at most one.
+@overflow(wrap)
 @export("count_non_zero")
 pub fn count_non_zero(data: [u8]) -> i64 {
     let count: i64 = 0
     for value in data {
-        if value != 0 { count += 1 }
+        count += if value == 0 { 0i64 } else { 1i64 }
     }
     count
 }
