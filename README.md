@@ -55,7 +55,7 @@ Configure the binding in `build.gradle.kts`.
 ```kotlin
 plugins {
     application
-    id("dev.nxkoo.blood") version "0.1.0"
+    id("dev.nxkoo.blood") version "0.2.0"
 }
 
 application { mainClass.set("demo.Main") }
@@ -89,6 +89,25 @@ Use `./gradlew run` for development, `./gradlew check` for Java and Blood tests,
 The generator maps signed 32- and 64-bit integers, single and double precision floats, and void returns. A Blood export named `element_at` becomes `elementAt`. An unsupported signature stops the build.
 
 A recoverable Blood trap throws `dev.nxkoo.blood.BloodTrapException`. Its `symbol()` and `code()` identify the failed call. Call from a platform thread. The runtime reads the trap record before returning to Java.
+
+## Byte slices
+
+The [bytes example](examples/bytes) exports functions that read and modify buffers. Each accepts either a Java array or a native memory segment.
+
+```java
+byte[] pixels = {0, 7, 0, -1};
+long count = ByteOps.countNonZero(pixels);
+ByteOps.invert(pixels);
+```
+
+| Blood parameter | `byte[]` | Native `MemorySegment` |
+| --- | --- | --- |
+| `[u8]` | Copied into a temporary buffer | Borrowed for the call |
+| `mut [u8]` | Copied back only on success | Modified in place, including writes before a trap |
+
+Keep the arena alive for the whole call. Blood functions must never retain or free a borrowed pointer. The runtime rejects overlapping mutable slices, inaccessible segments and read-only destinations.
+
+## Deployment
 
 The application plugin configures native access for the classpath. Custom launchers must pass `--enable-native-access=ALL-UNNAMED`. Only load trusted libraries. A mismatched native ABI can crash the process.
 

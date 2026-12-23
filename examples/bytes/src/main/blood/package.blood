@@ -1,0 +1,6 @@
+Package {
+    name: "bytes"
+    src: "src"
+    caps: []
+    ffi: Ffi { symbols: ["count_non_zero", "non_zero", "invert", "copy_bytes", "invert_then_fail"] }
+}

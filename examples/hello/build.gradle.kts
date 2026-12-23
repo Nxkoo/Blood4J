@@ -1,6 +1,6 @@
 plugins {
     application
-    id("dev.nxkoo.blood") version "0.1.0"
+    id("dev.nxkoo.blood") version "0.2.0"
 }
 
 application { mainClass.set("demo.Main") }
