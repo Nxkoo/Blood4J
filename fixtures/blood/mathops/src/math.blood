@@ -1,0 +1,20 @@
+namespace mathops;
+
+@export("add")
+pub fn add(a: i32, b: i32) -> i32 { a + b }
+
+/// Deliberately exercise a checked bounds failure at the shared library boundary.
+@export("element_at")
+pub fn element_at(index: u64) -> i32 {
+    let values: Vec<i32> = [11, 22, 33]
+    values[index]
+}
+
+test "addition can return zero" {
+    assert add(20, 22) == 42
+    assert add(-1, 1) == 0
+}
+
+test "valid element" {
+    assert element_at(2) == 33
+}

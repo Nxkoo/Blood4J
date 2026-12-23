@@ -1,0 +1,14 @@
+**/.gradle/
+**/build/
+**/.blood/
+**/out/
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+hs_err_pid*.log
+core
+core.*
+local.properties
