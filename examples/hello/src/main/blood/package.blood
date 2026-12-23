@@ -1,0 +1,6 @@
+Package {
+    name: "mathops"
+    src: "src"
+    caps: []
+    ffi: Ffi { symbols: ["add", "element_at", "scale", "average", "identity", "ping"] }
+}

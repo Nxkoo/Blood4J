@@ -45,7 +45,8 @@ public final class BloodLibrary {
         trapMessage = resolve("blood_last_trap_msg", FunctionDescriptor.of(ADDRESS));
     }
 
-    private MethodHandle resolve(String name, FunctionDescriptor type) {
+    /** Resolve an export using its verified C ABI. An incorrect descriptor can crash the VM. */
+    public MethodHandle resolve(String name, FunctionDescriptor type) {
         var address = symbols.find(name).orElseThrow(() ->
             new IllegalArgumentException("Missing native symbol '" + name + "' in " + path));
         return Linker.nativeLinker().downcallHandle(address, type);
@@ -102,7 +103,17 @@ public final class BloodLibrary {
             if (closed) throw new IllegalStateException("Blood session is closed");
         }
 
-        /** Manual M1 descriptor. The trusted symbol must be int32_t(int32_t, int32_t). */
+        /** Read this thread's trap record immediately after a generated downcall. */
+        public void checkTrap(String symbol) {
+            checkOpen();
+            try {
+                checked(symbol, 0);
+            } catch (Throwable failure) {
+                throw propagate(failure);
+            }
+        }
+
+        /** The symbol must have C signature int32_t(int32_t, int32_t). */
         public IntBinaryOperator bindIntBinary(String symbol) {
             checkOpen();
             MethodHandle target = resolve(symbol, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT));
@@ -116,7 +127,7 @@ public final class BloodLibrary {
             };
         }
 
-        /** Manual M1 descriptor. The trusted symbol must be int32_t(uint64_t). */
+        /** The symbol must have C signature int32_t(uint64_t). */
         public LongToIntFunction bindUnsignedLongToInt(String symbol) {
             checkOpen();
             MethodHandle target = resolve(symbol, FunctionDescriptor.of(JAVA_INT, JAVA_LONG));

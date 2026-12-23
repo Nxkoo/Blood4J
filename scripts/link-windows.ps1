@@ -2,15 +2,16 @@
 [CmdletBinding()]
 param(
     [string]$NativeDir = (Join-Path $PSScriptRoot '..\build\native'),
-    [string]$LlvmBin = $env:BLOOD4J_LLVM_BIN
+    [string]$LlvmBin = $env:BLOOD4J_LLVM_BIN,
+    [string]$Module = 'mathops'
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $NativeDir = (Resolve-Path -LiteralPath $NativeDir).Path
 $ir = Join-Path $NativeDir 'windows-ir'
 $manifest = Get-Content -LiteralPath (Join-Path $ir 'MANIFEST.txt')
-if ($manifest -notcontains 'target: x86_64-pc-windows-msvc' -or $manifest -notcontains 'entry: mathops') {
-    throw 'Expected the mathops Windows x64 IR manifest'
+if ($manifest -notcontains 'target: x86_64-pc-windows-msvc' -or $manifest -notcontains "entry: $Module") {
+    throw 'Expected a Windows x64 IR manifest matching the requested module'
 }
 $out = (New-Item -ItemType Directory -Path (Join-Path $NativeDir 'windows-x86_64') -Force).FullName
 $obj = (New-Item -ItemType Directory -Path (Join-Path $out 'obj') -Force).FullName
@@ -36,9 +37,7 @@ $units = foreach ($line in $manifest) {
     }
 }
 if (!$units) { throw 'Empty IR manifest' }
-# The IR mode does not emit a Windows .h. Check each manual Java descriptor against Win64 IR.
-$signatures = @('i32 @add(i32 %p0, i32 %p1)', 'i32 @element_at(i64 %p0)',
-    'i32 @blood_thread_enter()', 'void @blood_thread_leave()', 'i32 @blood_last_trap_code()',
+$signatures = @('i32 @blood_thread_enter()', 'void @blood_thread_leave()', 'i32 @blood_last_trap_code()',
     'ptr @blood_last_trap_msg()', 'i32 @blood_cdylib_last_trap()')
 $exports = (Select-String -LiteralPath $units -Pattern '^define dllexport ').Line
 foreach ($signature in $signatures) {
@@ -51,7 +50,7 @@ $objects = foreach ($unit in $units) {
     if ($LASTEXITCODE -ne 0) { throw "Failed compiling $unit" }
     $file
 }
-$dll = Join-Path $out 'mathops.dll'
+$dll = Join-Path $out "$Module.dll"
 & $linker /NOLOGO /DLL /Brepro /MACHINE:X64 /NODEFAULTLIB:libcmt "/OUT:$dll" @objects msvcrt.lib ucrt.lib vcruntime.lib legacy_stdio_definitions.lib kernel32.lib synchronization.lib bcrypt.lib ws2_32.lib
 if ($LASTEXITCODE -ne 0) { throw 'Link failed' }
 @(

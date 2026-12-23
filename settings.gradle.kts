@@ -1,5 +1,5 @@
 rootProject.name = "blood4j"
-include("runtime")
+include("runtime", "bindgen", "gradle-plugin")
 
 dependencyResolutionManagement {
     repositories { mavenCentral() }
