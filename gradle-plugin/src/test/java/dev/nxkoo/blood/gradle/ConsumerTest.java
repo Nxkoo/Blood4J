@@ -68,7 +68,23 @@ class ConsumerTest {
         Path dist = root.resolve("build/install/sample/lib");
         Path jar = dist.resolve("sample.jar");
         assertEquals("result=42", launch(dist, true).strip());
+        assertTrue(launch(dist, false, "-Dos.arch=unknown").contains("Unsupported Blood platform"));
+        assertTrue(launch(dist, false, "-Djava.io.tmpdir=" + jar).contains("Cannot extract"));
+        String platform = System.getProperty("os.name").startsWith("Windows") ? "windows-x86_64" : "linux-x86_64";
+        String prefix = "/META-INF/blood4j/sample/" + platform + "/";
+        byte[] metadata;
         try (var zip = FileSystems.newFileSystem(jar, Map.of())) {
+            var path = zip.getPath(prefix + "manifest.properties");
+            metadata = Files.readAllBytes(path);
+            Files.writeString(path, Files.readString(path).replace("format=1", "format=2"));
+        }
+        assertTrue(launch(dist, false).contains("Incompatible Blood format"));
+        try (var zip = FileSystems.newFileSystem(jar, Map.of())) {
+            Files.delete(zip.getPath(prefix + "manifest.properties"));
+        }
+        assertTrue(launch(dist, false).contains("Missing native resource"));
+        try (var zip = FileSystems.newFileSystem(jar, Map.of())) {
+            Files.write(zip.getPath(prefix + "manifest.properties"), metadata);
             boolean windows = System.getProperty("os.name").startsWith("Windows");
             String entry = windows ? "windows-x86_64/sample.dll" : "linux-x86_64/libsample.so";
             Files.write(zip.getPath("/META-INF/blood4j/sample/" + entry), new byte[]{1, 2, 3});
@@ -90,10 +106,13 @@ class ConsumerTest {
         assertEquals(TaskOutcome.FAILED, gradle("compileJava").buildAndFail().task(":compileBlood").getOutcome());
     }
 
-    private String launch(Path dist, boolean success) throws Exception {
+    private String launch(Path dist, boolean success, String... flags) throws Exception {
         Path log = parent.resolve("app.log");
-        var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-            "--enable-native-access=ALL-UNNAMED", "-cp", dist + java.io.File.separator + "*", "Sample")
+        var command = new java.util.ArrayList<String>();
+        command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        command.addAll(java.util.List.of(flags));
+        command.addAll(java.util.List.of("--enable-native-access=ALL-UNNAMED", "-cp", dist + java.io.File.separator + "*", "Sample"));
+        var process = new ProcessBuilder(command)
             .directory(parent.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
             assertTrue(process.waitFor(30, TimeUnit.SECONDS));

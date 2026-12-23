@@ -1,6 +1,6 @@
 plugins {
     application
-    id("dev.nxkoo.blood") version "0.2.0"
+    id("dev.nxkoo.blood") version "1.0.0-rc.1"
 }
 
 application { mainClass.set("org.openjdk.jmh.Main") }

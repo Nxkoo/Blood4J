@@ -17,11 +17,10 @@ tasks.wrapper {
 }
 
 val packages = listOf("runtime", "bindgen", "gradle-plugin")
-val staging = layout.buildDirectory.dir("staging")
+val staging = layout.buildDirectory.dir(providers.gradleProperty("stagingDir").orElse("staging"))
 configure(packages.map { project(":$it") }) {
     apply(plugin = "java-library")
     apply(plugin = "maven-publish")
-    apply(plugin = "signing")
     extensions.configure<JavaPluginExtension> {
         toolchain.languageVersion.set(JavaLanguageVersion.of(25))
         withSourcesJar()
@@ -67,9 +66,13 @@ configure(packages.map { project(":$it") }) {
     }
     val key = providers.environmentVariable("BLOOD4J_SIGNING_KEY")
     val publications = extensions.getByType<PublishingExtension>().publications
-    if (key.isPresent) extensions.configure<SigningExtension> {
-        useInMemoryPgpKeys(key.get(), providers.environmentVariable("BLOOD4J_SIGNING_PASSWORD").orNull)
-        sign(publications)
+    if (key.isPresent) {
+        apply(plugin = "signing")
+        extensions.configure<SigningExtension> {
+            useInMemoryPgpKeys(key.get(), providers.environmentVariable("BLOOD4J_SIGNING_PASSWORD").getOrElse(""))
+            if (moduleName != "gradle-plugin" || !providers.gradleProperty("preparePortal").isPresent)
+                sign(publications)
+        }
     }
 }
 
@@ -78,4 +81,23 @@ tasks.assemble { dependsOn(packages.map { ":$it:assemble" }) }
 tasks.register("stage") {
     group = "publishing"
     dependsOn(packages.map { ":$it:publishAllPublicationsToStagingRepository" })
+}
+
+tasks.register<Zip>("centralBundle") {
+    group = "publishing"
+    description = "Assemble signed runtime and generator artifacts for local inspection."
+    dependsOn("stage")
+    val keyAvailable = providers.environmentVariable("BLOOD4J_SIGNING_KEY").isPresent
+    val release = project.version.toString()
+    doFirst { check(keyAvailable) { "Set BLOOD4J_SIGNING_KEY to an ASCII-armored signing key." } }
+    archiveFileName.set("blood4j-$release-central.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("bundles"))
+    from(staging) {
+        listOf("runtime", "bindgen").forEach {
+            include("dev/nxkoo/blood/$it/$release/*")
+        }
+        exclude("**/*.asc.*")
+    }
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
 }

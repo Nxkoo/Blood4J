@@ -29,7 +29,8 @@ public final class BloodPlugin implements Plugin<Project> {
         ext.getTargets().convention(List.of(windows ? "windows-x86_64" : "linux-x86_64"));
         ext.getDockerImage().convention(env.environmentVariable("BLOOD4J_IMAGE")
             .orElse(windows ? "blood4j-compiler:0.0.19" : ""));
-        ext.getLlvmBin().convention(env.environmentVariable("BLOOD4J_LLVM_BIN").orElse(""));
+        ext.getLlvmBin().convention(env.environmentVariable("BLOOD4J_LLVM_BIN")
+            .orElse(env.gradleProperty("blood4j.llvmBin")).orElse(""));
         ext.getBloodExecutable().convention("blood");
         ext.getClangExecutable().convention("clang");
 

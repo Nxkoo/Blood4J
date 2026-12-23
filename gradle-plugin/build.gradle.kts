@@ -1,4 +1,9 @@
-plugins { `java-gradle-plugin` }
+plugins {
+    `java-gradle-plugin`
+    id("com.gradle.plugin-publish") version "2.2.1" apply false
+}
+
+if (providers.gradleProperty("preparePortal").isPresent) apply(plugin = "com.gradle.plugin-publish")
 
 dependencies {
     implementation(project(":bindgen"))
@@ -25,14 +30,12 @@ tasks.processResources {
     val release = project.version.toString()
     inputs.property("blood4jVersion", release)
     filesMatching("blood4j.version") { expand("version" to release) }
-}
-tasks.processResources {
     from(rootProject.file("scripts/link-windows.ps1")) { into("dev/nxkoo/blood/gradle") }
 }
 
 tasks.test {
     dependsOn(":stage")
-    val staged = rootProject.layout.buildDirectory.dir("staging")
+    val staged = rootProject.layout.buildDirectory.dir(providers.gradleProperty("stagingDir").orElse("staging"))
     systemProperty("staging", staged.get().asFile.toURI().toString())
     systemProperty("release", project.version.toString())
     val llvm = rootProject.file(".gradle/toolchains/llvm-21.1.8/bin")
