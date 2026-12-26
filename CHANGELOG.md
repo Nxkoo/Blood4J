@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0
 
 - Build native libraries with pinned Blood 0.0.23 instead of 0.0.19. Rebuild application native libraries and generated bindings together.
 - Record the checked compiler identity in binding sources and packaged manifests. An older or missing compiler record fails before packing.

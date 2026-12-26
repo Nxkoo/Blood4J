@@ -1,6 +1,6 @@
 # Blood 0.0.23 compatibility check
 
-**Scope:** Blood4J 1.1.0, x86-64, two shipped example libraries. This is a local verification, not a published release or a general guarantee for other compiler revisions.
+**Scope:** Blood4J 1.1.0, x86-64, two shipped example libraries. Qualification was performed locally, not in hosted CI. These results are not a general guarantee for other compiler revisions.
 
 ## Compiler and ABI
 
@@ -34,13 +34,13 @@ Gradle 9.9.4 built and staged the plugin from source. All 14 JUnit cases passed 
 
 Seeded 1 MiB byte count; the same DLL and deterministic input were used for Java bindings and the C control. Windows 11 x64, Ryzen 5 8500G, JDK 25.0.2, one benchmark thread, process affinity `0x4`. JMH used two forks, each with three 200 ms warmups and five 250 ms measurement iterations; C ran ten batches separately. Each harness checked results before or during measurement. [Raw numeric samples](../benchmarks/upgrade-0.0.23.csv) contain no host paths.
 
-| Path | Median µs per call | Observed range µs |
+| Path | Median Âµs per call | Observed range Âµs |
 | --- | ---: | ---: |
-| Java loop | 349.5 | 340.1–387.8 |
-| Generated binding, borrowed native segment | 105.2 | 103.8–182.5 |
-| Generated binding, copied Java array | 357.8 | 343.2–472.7 |
-| Direct FFM, long-lived session | 238.1 | 128.8–1602.5 |
-| C control, optimized loop | 257.1 | 130.6–443.0 |
+| Java loop | 349.5 | 340.1â€“387.8 |
+| Generated binding, borrowed native segment | 105.2 | 103.8â€“182.5 |
+| Generated binding, copied Java array | 357.8 | 343.2â€“472.7 |
+| Direct FFM, long-lived session | 238.1 | 128.8â€“1602.5 |
+| C control, optimized loop | 257.1 | 130.6â€“443.0 |
 
 This shared machine ran other work during sampling; the direct-control spread in particular is large. This checks the benchmark is usable with the new ABI, not a release speedup claim. It does not measure start-up, native compilation or an application's total latency. Historical 0.0.19 results were not collected in this run.
 

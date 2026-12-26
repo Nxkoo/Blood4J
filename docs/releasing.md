@@ -29,8 +29,23 @@ The build reads an ASCII-armored OpenPGP private key from `BLOOD4J_SIGNING_KEY` 
 
 The archive in `build/bundles` contains the runtime and generator in Maven layout. Verify all detached signatures against the release public key and compare the checksums with the staged files. The build signs the plugin and marker in the local repository as well.
 
-## External release
+## GitHub release archive
 
-Before distributing publicly, verify ownership of the Maven namespace and plugin ID in the respective accounts, confirm the SCM URL, and check that the public key is available to consumers. Use the [Central Portal](https://central.sonatype.org/publish/publish-portal-upload/) for the library bundle. Once the generator coordinates resolve in Central, use the [Gradle Plugin Portal](https://docs.gradle.org/current/userguide/publishing_gradle_plugins.html) for the plugin.
+The GitHub release ZIP is a local Maven repository, not a Maven Central or Gradle Plugin Portal publication. After qualification, use a fresh staging directory containing only the release version and package the `dev` subtree at the ZIP root. Preserve the plugin marker, POMs, Gradle module metadata, JARs, sources, Javadoc and all generated checksums. Do not include logs, caches or toolchains.
+
+For example, after staging, run the following from the repository root in PowerShell:
+
+```powershell
+$zip = "Blood4J-1.1.0-maven.zip"
+Compress-Archive -LiteralPath build/staging/dev -DestinationPath $zip
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText((Join-Path (Get-Location) "$zip.sha256"), "$hash  $zip`n")
+```
+
+Extract the archive into an empty directory and verify that its Maven layout and file hashes match staging. Attach both files to the GitHub release. Consumers can compare the SHA-256 digest of the downloaded ZIP with the sidecar before extraction; this is an integrity check, not an OpenPGP signature.
+
+## Maven Central and Gradle Plugin Portal
+
+Before publishing to these registries, verify ownership of the Maven namespace and plugin ID in the respective accounts, confirm the SCM URL, and check that the public key is available to consumers. Use the [Central Portal](https://central.sonatype.org/publish/publish-portal-upload/) for the library bundle. Once the generator coordinates resolve in Central, use the [Gradle Plugin Portal](https://docs.gradle.org/current/userguide/publishing_gradle_plugins.html) for the plugin.
 
 The Portal integration is opt-in. `./gradlew -PpreparePortal :gradle-plugin:tasks --all` lists the publishing task locally. The regular build, staging tasks and CI workflow do not upload releases. Never distribute artifacts signed with a disposable rehearsal key.

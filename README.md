@@ -66,7 +66,9 @@ The [hello application](examples/hello) prints `42`. The [bytes application](exa
 
 ## Installation
 
-For this source version (1.1.0), run `./gradlew stage` and use `build/staging` as your local Maven repository. The last published [1.0.1 archive](https://github.com/Nxkoo/Blood4J/releases/download/v1.0.1/Blood4J-1.0.1-maven.zip) is for Blood 0.0.19 only; use matching plugin, bindgen and runtime versions.
+Download the [local Maven repository for 1.1.0](https://github.com/Nxkoo/Blood4J/releases/download/v1.1.0/Blood4J-1.1.0-maven.zip) and its [SHA-256 checksum](https://github.com/Nxkoo/Blood4J/releases/download/v1.1.0/Blood4J-1.1.0-maven.zip.sha256). Verify the archive, then extract it into `vendor/blood4j` in your project. The directory should contain `dev/nxkoo/blood`. You can also build from source with `./gradlew stage` and use `build/staging`.
+
+This release uses Blood 0.0.23. Rebuild native libraries and generated bindings together. The [1.0.1 archive](https://github.com/Nxkoo/Blood4J/releases/download/v1.0.1/Blood4J-1.0.1-maven.zip) remains available for Blood 0.0.19. Use matching plugin, bindgen and runtime versions.
 
 In `settings.gradle.kts`, make the plugin and its runtime available to Gradle.
 
