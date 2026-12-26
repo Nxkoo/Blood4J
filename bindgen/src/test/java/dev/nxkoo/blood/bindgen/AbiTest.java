@@ -37,6 +37,28 @@ class AbiTest {
         assertThrows(IllegalArgumentException.class, () -> BindingGenerator.source(abi, "bytes", "demo", "record"));
     }
 
+    @Test void compilerIdentityFollowsVerifiedInput() throws Exception {
+        var abi = new Abi(List.of(new Abi.Function("index", LONG, List.of(READ, READ))));
+        Path bin = dir.resolve("sample.dll");
+        Files.write(bin, new byte[] {1, 2});
+        Path log = dir.resolve("toolchain.txt");
+        Path out = dir.resolve("pack");
+        assertThrows(java.io.IOException.class, () -> BindingGenerator.pack(abi, "sample", "windows-x86_64", bin, out, log));
+        for (String wrong : List.of("blood 0.0.19 (#5e13f0cd, legacy)", "blood 0.0.23 (#00000000, wrong)",
+            "blood 0.0.23 (#304e45c1, store vintage #00000000)", "")) {
+            Files.writeString(log, wrong);
+            assertThrows(IllegalArgumentException.class, () -> BindingGenerator.pack(abi, "sample", "windows-x86_64", bin, out, log));
+            assertFalse(Files.exists(out));
+        }
+        Files.writeString(log, "blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)\nclang version 18.1.3\n");
+        BindingGenerator.pack(abi, "sample", "windows-x86_64", bin, out, log);
+        String manifest = Files.readString(out.resolve("META-INF/blood4j/sample/windows-x86_64/manifest.properties"));
+        assertTrue(manifest.contains("compiler=" + BindingGenerator.COMPILER + "\n"));
+        String source = BindingGenerator.source(abi, "sample", "sample", "Bindings");
+        assertTrue(source.contains("\"" + BindingGenerator.COMPILER + "\""));
+        assertTrue(source.contains("index(MemorySegment p0, MemorySegment p1)"));
+    }
+
     @Test void rejectsUnsupportedAbiBeforeCallingNativeCode() throws Exception {
         Path ast = dir.resolve("bad.json");
         for (String type : List.of("uint64_t", "void *", "uint8_t *", "SomeStruct")) {

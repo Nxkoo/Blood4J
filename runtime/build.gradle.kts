@@ -35,7 +35,7 @@ val compileFixture = tasks.register<Exec>("compileFixture") {
         val local = Properties()
         rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { local.load(it) }
         val image = providers.environmentVariable("BLOOD4J_IMAGE")
-            .getOrElse(local.getProperty("blood4j.image", "blood4j-compiler:0.0.19"))
+            .getOrElse(local.getProperty("blood4j.image", "blood4j-compiler:0.0.23"))
         val llvm = providers.environmentVariable("BLOOD4J_LLVM_BIN")
             .getOrElse(local.getProperty("blood4j.llvmBin", ""))
         inputs.property("image", image)

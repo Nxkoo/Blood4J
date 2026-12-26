@@ -38,7 +38,7 @@ public class DirectBenchmark {
         String path = "/META-INF/blood4j/bytes/" + NativeModule.platform() + "/manifest.properties";
         try (var in = ByteOps.class.getResourceAsStream(path)) {
             meta.load(in);
-            return NativeModule.load(ByteOps.class, "bytes", meta.getProperty("abi"));
+            return NativeModule.load(ByteOps.class, "bytes", meta.getProperty("abi"), NativeModule.CURRENT_COMPILER);
         } catch (IOException e) {
             throw new ExceptionInInitializerError(e);
         }

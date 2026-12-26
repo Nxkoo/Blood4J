@@ -28,7 +28,7 @@ public final class BloodPlugin implements Plugin<Project> {
         ext.getClassName().convention("Bindings");
         ext.getTargets().convention(List.of(windows ? "windows-x86_64" : "linux-x86_64"));
         ext.getDockerImage().convention(env.environmentVariable("BLOOD4J_IMAGE")
-            .orElse(windows ? "blood4j-compiler:0.0.19" : ""));
+            .orElse(windows ? "blood4j-compiler:0.0.23" : ""));
         var local = env.fileContents(layout.getProjectDirectory().file("local.properties")).getAsText()
             .map(text -> text.lines().filter(line -> line.startsWith("blood4j.llvmBin="))
                 .map(line -> line.substring(line.indexOf('=') + 1).strip()).findFirst().orElse(""));

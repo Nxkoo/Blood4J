@@ -1,6 +1,6 @@
 # Native embedding contract
 
-The runtime binds five hooks supplied by Blood 0.0.19. The [native fixture](../fixtures/blood/mathops/src/math.blood) also exports `add` and `element_at` for the low-level tests.
+The runtime binds five hooks supplied by Blood 0.0.23. The [native fixture](../fixtures/blood/mathops/src/math.blood) also exports `add` and `element_at` for the low-level tests.
 
 | Hook | When it is used |
 | --- | --- |
@@ -16,4 +16,4 @@ The JUnit harness starts one JVM per scenario with a 45-second timeout. It check
 
 On Windows, Blood emits LLVM IR for the MSVC target. The build checks the manifest, verifies SHA-256 for each input and links against the dynamic Microsoft CRT. The generated binding path also checks the exported Win64 IR signatures against the C declarations parsed for each target.
 
-See the upstream [FFI guide](https://github.com/anomalyco/blood/blob/dev/docs/guide/ffi.md) and [embedding implementation](https://github.com/anomalyco/blood/blob/408777ef2fc17fc285a18f0c6c8a6479e03aefd1/compiler/llvm/ffi/cdylib_embed.blood).
+See the upstream [FFI guide](https://github.com/anomalyco/blood/blob/dev/docs/guide/ffi.md) and [embedding implementation](https://github.com/anomalyco/blood/blob/v0.0.23/compiler/llvm/ffi/cdylib_embed.blood).

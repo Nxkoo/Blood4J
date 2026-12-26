@@ -41,7 +41,7 @@ Build with JDK 25 and Gradle 9.2–9.9. Run the application on Java 22 or later.
 ```powershell
 git clone https://github.com/Nxkoo/Blood4J.git
 cd Blood4J
-docker build -t blood4j-compiler:0.0.19 scripts
+docker build -t blood4j-compiler:0.0.23 scripts
 .\gradlew.bat -p examples/hello run
 ```
 
@@ -52,7 +52,7 @@ If Clang and LLD are outside your PATH, set `$env:BLOOD4J_LLVM_BIN` to the direc
 <details>
 <summary><b>Linux x64</b> · glibc</summary>
 
-With Blood 0.0.19 and Clang 18 on your PATH, run the same example.
+With Blood 0.0.23 and Clang 18 on your PATH, run the same example.
 
 ```sh
 git clone https://github.com/Nxkoo/Blood4J.git
@@ -66,7 +66,7 @@ The [hello application](examples/hello) prints `42`. The [bytes application](exa
 
 ## Installation
 
-Download the [local Maven repository for 1.0.1](https://github.com/Nxkoo/Blood4J/releases/download/v1.0.1/Blood4J-1.0.1-maven.zip) and extract it into `vendor/blood4j` in your project. The directory should contain `dev/nxkoo/blood`. You can also build the repository from source with `./gradlew stage` and use `build/staging`.
+For this source version (1.1.0), run `./gradlew stage` and use `build/staging` as your local Maven repository. The last published [1.0.1 archive](https://github.com/Nxkoo/Blood4J/releases/download/v1.0.1/Blood4J-1.0.1-maven.zip) is for Blood 0.0.19 only; use matching plugin, bindgen and runtime versions.
 
 In `settings.gradle.kts`, make the plugin and its runtime available to Gradle.
 
@@ -92,7 +92,7 @@ In `build.gradle.kts`, choose the package and class name for the generated bindi
 ```kotlin
 plugins {
     application
-    id("dev.nxkoo.blood") version "1.0.1"
+    id("dev.nxkoo.blood") version "1.1.0"
 }
 
 application { mainClass.set("demo.Main") }

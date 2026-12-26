@@ -17,13 +17,13 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Loads trusted Blood 0.0.19 cdylibs. Each real path is loaded
+ * Loads trusted Blood 0.0.23 cdylibs. Each real path is loaded
  * once. The native runtime installs thread-exit callbacks, so the library must
  * remain mapped even after an individual Java session ends.
  */
 public final class BloodLibrary {
     private static final ConcurrentHashMap<Path, BloodLibrary> IMAGES = new ConcurrentHashMap<>();
-    private static final int TRAP_BUFFER_BYTES = 1024; // __blood_export_err in Blood 0.0.19
+    private static final int TRAP_BUFFER_BYTES = 1024; // __blood_export_err in Blood 0.0.23
     private final Path path;
     private final SymbolLookup symbols;
     private final MethodHandle enter, leave, lastTrap, trapCode, trapMessage;

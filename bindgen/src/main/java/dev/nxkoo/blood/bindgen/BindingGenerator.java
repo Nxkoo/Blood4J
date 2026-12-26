@@ -11,6 +11,18 @@ import static dev.nxkoo.blood.bindgen.Abi.Type;
 /** Emits plain Java sources and native resources for the same ABI. */
 public final class BindingGenerator {
     private BindingGenerator() {}
+    public static final String COMPILER = "0.0.23-304e45c1";
+    public static final String COMPILER_BANNER = "blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)";
+
+    /** Read the identity recorded by the verified compiler invocation, not a user-supplied label. */
+    public static String compilerFrom(Path toolchain) throws IOException {
+        try (var lines = Files.lines(toolchain)) {
+            String first = lines.findFirst().orElse("");
+            if (!COMPILER_BANNER.equals(first))
+                throw new IllegalArgumentException("Unsupported Blood compiler: " + first);
+            return COMPILER;
+        }
+    }
 
     public static String source(Abi abi, String module, String pkg, String name) {
         for (String part : pkg.split("\\.", -1)) Abi.requireName(part);
@@ -32,7 +44,7 @@ public final class BindingGenerator {
         out.append("\npublic final class ").append(name).append(" {\n")
            .append("    private ").append(name).append("() {}\n")
            .append("    private static final BloodLibrary LIB = NativeModule.load(")
-           .append(name).append(".class, \"").append(module).append("\", \"").append(abi.hash()).append("\");\n");
+           .append(name).append(".class, \"").append(module).append("\", \"").append(abi.hash()).append("\", \"").append(COMPILER).append("\");\n");
         for (var fn : abi.functions()) {
             var descriptor = new StringJoiner(", ");
             boolean isVoid = fn.result() == Type.VOID;
@@ -87,6 +99,13 @@ public final class BindingGenerator {
     }
 
     public static void pack(Abi abi, String module, String platform, Path binary, Path output) throws IOException {
+        Path parent = binary.toAbsolutePath().getParent();
+        Path record = "windows-x86_64".equals(platform) ? parent.resolve("toolchain.txt") : parent.resolve("linux-x86_64/toolchain.txt");
+        pack(abi, module, platform, binary, output, record);
+    }
+
+    public static void pack(Abi abi, String module, String platform, Path binary, Path output, Path toolchain) throws IOException {
+        String compiler = compilerFrom(toolchain);
         validateModule(module);
         if (!Set.of("windows-x86_64", "linux-x86_64").contains(platform))
             throw new IllegalArgumentException("Unsupported target: " + platform);
@@ -96,7 +115,7 @@ public final class BindingGenerator {
         byte[] bytes = Files.readAllBytes(binary);
         Files.write(directory.resolve(file), bytes);
         Files.writeString(directory.resolve("manifest.properties"),
-            "format=1\ncompiler=0.0.19-5e13f0cd\nmodule=" + module + "\nplatform=" + platform
+            "format=1\ncompiler=" + compiler + "\nmodule=" + module + "\nplatform=" + platform
             + "\nexports=" + abi.exports() + "\nabi=" + abi.hash() + "\nsha256=" + Abi.digest(bytes) + "\n");
     }
 }

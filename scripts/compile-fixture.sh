@@ -6,11 +6,16 @@ mkdir -p "$out/linux-x86_64"
 out="$(cd "$out" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-cp -R "$root/fixtures/blood/mathops/src" "$root/fixtures/blood/mathops/package.blood" "$work/"
-cd "$work"
+mkdir "$work/package"
+cp -R "$root/fixtures/blood/mathops/src" "$root/fixtures/blood/mathops/package.blood" "$work/package/"
+cd "$work/package"
+# Since 0.0.23 the default workspace cache is global and keyed by absolute
+# path. A fresh temporary source tree would otherwise leak a cache per build.
+export BLOOD_CACHE_DIR="$work/.blood4j-cache"
+export NO_COLOR=1
 version="$(blood --version)"
 echo "$version"
-[[ "$version" == "blood 0.0.19 (#5e13f0cd,"* ]] || { echo "Expected Blood v0.0.19 Linux x86_64 (#5e13f0cd)" >&2; exit 1; }
+[[ "$version" == 'blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)' ]] || { echo "Unsupported Blood compiler: $version" >&2; exit 1; }
 { echo "$version"; clang --version; uname -m; getconf GNU_LIBC_VERSION; } > "$out/linux-x86_64/toolchain.txt"
 blood test
 blood check

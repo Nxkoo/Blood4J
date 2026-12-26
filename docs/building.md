@@ -1,13 +1,13 @@
 # Building Blood4J
 
-Use a 64-bit JDK 25 for Gradle. The runtime and generated bindings target Java 22. The Gradle wrapper pins 9.9.4. The compiler image uses Blood 0.0.19, build `5e13f0cd`, and verifies the [release archive](https://github.com/anomalyco/blood/releases/tag/v0.0.19) by SHA-256. The native code requires x86-64-v3.
+Use a 64-bit JDK 25 for Gradle. The runtime and generated bindings target Java 22. The Gradle wrapper pins 9.9.4. The compiler image uses Blood 0.0.23, build `304e45c1`, and verifies the [release archive](https://github.com/anomalyco/blood/releases/tag/v0.0.23) by SHA-256 (Linux x86-64: `22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a`). The native code requires x86-64-v3. See the [upgrade verification](upgrade-0.0.23.md) for the tested runtime matrix.
 
 ## Windows x64
 
 Install PowerShell 7, Visual Studio Build Tools with the x64 C++ workload, a Windows SDK, Clang, LLD and Docker Desktop with Linux containers. Build the compiler image once.
 
 ```powershell
-docker build -t blood4j-compiler:0.0.19 scripts
+docker build -t blood4j-compiler:0.0.23 scripts
 .\gradlew.bat clean build
 ```
 
@@ -17,11 +17,11 @@ When the Blood manifest specifies `-march=x86-64-v3`, the Windows linker script 
 
 ## Linux x86-64
 
-Use glibc, Bash, Clang 18, LLD and Blood 0.0.19. Provide `blood` and `clang` on the path. To use the compiler image instead, set `BLOOD4J_IMAGE=blood4j-compiler:0.0.19` for consumer builds. The low-level runtime tests use a separate native fixture. On Linux with Docker, prepare it before the build.
+Use glibc, Bash, Clang 18, LLD and Blood 0.0.23. Provide `blood` and `clang` on the path. To use the compiler image instead, set `BLOOD4J_IMAGE=blood4j-compiler:0.0.23` for consumer builds. The low-level runtime tests use a separate native fixture. On Linux with Docker, prepare it before the build.
 
 ```sh
-docker build -t blood4j-compiler:0.0.19 scripts
-export BLOOD4J_IMAGE=blood4j-compiler:0.0.19
+docker build -t blood4j-compiler:0.0.23 scripts
+export BLOOD4J_IMAGE=blood4j-compiler:0.0.23
 mkdir -p build/native
 docker run --rm --network none --tmpfs /tmp:exec,size=2g \
   -v "$PWD/fixtures:/project/fixtures:ro" -v "$PWD/scripts:/project/scripts:ro" \

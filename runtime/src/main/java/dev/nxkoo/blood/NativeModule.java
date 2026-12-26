@@ -13,6 +13,8 @@ import java.util.Properties;
 
 /** Resolves the native resources carried by a generated binding. */
 public final class NativeModule {
+    /** Portable Linux-host compiler used for newly generated libraries on both targets. */
+    public static final String CURRENT_COMPILER = "0.0.23-304e45c1";
     private NativeModule() {}
 
     public static String platform() {
@@ -26,6 +28,13 @@ public final class NativeModule {
     }
 
     public static BloodLibrary load(Class<?> owner, String module, String contract) {
+        // Generated classes from 1.0.x link to this descriptor and remain pinned to their compiler.
+        return load(owner, module, contract, "0.0.19-5e13f0cd");
+    }
+
+    public static BloodLibrary load(Class<?> owner, String module, String contract, String compiler) {
+        if (!CURRENT_COMPILER.equals(compiler) && !"0.0.19-5e13f0cd".equals(compiler))
+            throw new IllegalArgumentException("Unsupported Blood compiler: " + compiler);
         String platform = platform();
         if (!module.matches("[a-z][a-z0-9_]*")) throw new IllegalArgumentException("Invalid module: " + module);
         String root = "/META-INF/blood4j/" + module + "/" + platform + "/";
@@ -38,7 +47,7 @@ public final class NativeModule {
             require(meta, "format", "1");
             require(meta, "module", module);
             require(meta, "platform", platform);
-            require(meta, "compiler", "0.0.19-5e13f0cd");
+            require(meta, "compiler", compiler);
             require(meta, "abi", contract);
             require(meta, "abi", digest(meta.getProperty("exports", "").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             try (InputStream in = resource(owner, root + name)) {

@@ -18,8 +18,8 @@ jobs:
           java-version: 25
       - name: Install the pinned compiler
         run: |
-          docker build -t blood4j-compiler:0.0.19 scripts
-          container=$(docker create blood4j-compiler:0.0.19 true)
+          docker build -t blood4j-compiler:0.0.23 scripts
+          container=$(docker create blood4j-compiler:0.0.23 true)
           docker cp "$container:/opt/blood" "$RUNNER_TEMP/blood"
           docker rm "$container"
           echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"

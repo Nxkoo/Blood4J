@@ -9,11 +9,16 @@ blood="${6:-blood}"
 cc="${7:-clang}"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-tar -C "$src" --exclude=.blood -cf - . | tar -C "$work" -xf -
-cd "$work"
+mkdir "$work/package"
+tar -C "$src" --exclude=.blood -cf - . | tar -C "$work/package" -xf -
+cd "$work/package"
+# Since 0.0.23 the default workspace cache is global and keyed by absolute
+# path. A fresh temporary source tree would otherwise leak a cache per build.
+export BLOOD_CACHE_DIR="$work/.blood4j-cache"
+export NO_COLOR=1
 version="$("$blood" --version)"
 echo "$version"
-[[ "$version" == 'blood 0.0.19 (#5e13f0cd,'* ]] || { echo 'Expected Blood 0.0.19 (#5e13f0cd)' >&2; exit 1; }
+[[ "$version" == 'blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)' ]] || { echo "Unsupported Blood compiler: $version" >&2; exit 1; }
 if [[ "$action" == test ]]; then
     "$blood" test
     exit

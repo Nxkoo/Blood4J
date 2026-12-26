@@ -1,6 +1,6 @@
 #requires -Version 7.0
 param(
-    [string]$Image = 'blood4j-compiler:0.0.19',
+    [string]$Image = 'blood4j-compiler:0.0.23',
     [string]$LlvmBin = $env:BLOOD4J_LLVM_BIN
 )
 $ErrorActionPreference = 'Stop'

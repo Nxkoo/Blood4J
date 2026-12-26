@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -79,6 +80,13 @@ class ConsumerTest {
             Files.writeString(path, Files.readString(path).replace("format=1", "format=2"));
         }
         assertTrue(launch(dist, false).contains("Incompatible Blood format"));
+        try (var zip = FileSystems.newFileSystem(jar, Map.of())) {
+            var path = zip.getPath(prefix + "manifest.properties");
+            String originalManifest = new String(metadata, StandardCharsets.UTF_8);
+            assertTrue(originalManifest.contains("compiler=0.0.23-304e45c1"));
+            Files.writeString(path, originalManifest.replace("0.0.23-304e45c1", "0.0.19-5e13f0cd"));
+        }
+        assertTrue(launch(dist, false).contains("Incompatible Blood compiler"));
         try (var zip = FileSystems.newFileSystem(jar, Map.of())) {
             Files.delete(zip.getPath(prefix + "manifest.properties"));
         }

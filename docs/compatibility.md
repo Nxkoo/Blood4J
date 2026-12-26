@@ -6,7 +6,7 @@
 | Java application | Java 22 and 25, classpath, platform threads |
 | Windows | Windows 11 x64, LLVM 21.1.8, MSVC 14.50, Windows SDK 10.0.26100 |
 | Linux | Ubuntu 24.04 x64, glibc 2.39, Clang 18 |
-| Blood | 0.0.19, compiler revision 5e13f0cd |
+| Blood (portable build) | 0.0.23 Linux x86-64 compiler revision 304e45c1 (store vintage ce5d0f30) |
 
 The compiler emits x86-64-v3 code. Check the virtual CPU as well as the physical one. The Windows build links the dynamic Microsoft C runtime. Linux binaries require glibc. macOS, musl, ARM and virtual threads are outside this matrix.
 
@@ -17,6 +17,12 @@ A major version covers the public Java API, the Gradle extension and the meaning
 Native manifest format 1 records module, target, compiler, normalized exports, ABI digest and binary SHA-256. Method descriptors and the expected ABI digest are embedded in the generated class. The loader verifies the metadata and binary before loading. The digest detects accidental mismatches. Authenticate artifacts separately.
 
 To upgrade Blood, pin the archive digest and compiler revision together. Compare both targets' declarations and the Win64 IR. Check the trap buffer, thread hooks, integer widths and pointer conventions. Rebuild both examples and rerun the contract matrix before changing the supported version.
+
+### Moving from 1.0.x
+
+Use the 1.1.x plugin to compile with 0.0.23, regenerate bindings and rebuild both target libraries. The runtime still recognizes 1.0.x generated classes paired with **their original** 0.0.19 libraries. Swapping a 0.0.19 manifest for a 0.0.23 binding (or the reverse) is rejected before loading native code. The official Windows-host 0.0.23 compiler reports `5451f8f8`, not `304e45c1`. The portable pipeline builds the Linux binary and Win64 IR with the **Linux** compiler; it must not stamp its Windows DLL with the Windows-host compiler identity. Revisions outside these exact pins are not supported. Bindgen reads the real compiler output before writing a manifest.
+
+Blood 0.0.23 moved the cache for temporary workspaces out of the checkout. Build scripts scope that cache to their temporary directory so repeated builds do not leave one cache per invocation.
 
 ## Diagnostics
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+- Build native libraries with pinned Blood 0.0.23 instead of 0.0.19. Rebuild application native libraries and generated bindings together.
+- Record the checked compiler identity in binding sources and packaged manifests. An older or missing compiler record fails before packing.
+- The runtime preserves the loader entry point for existing 1.0.x generated classes and their original 0.0.19 artifacts. It does not treat unrelated native compiler builds as interchangeable.
+
 ## 1.0.1
 
 - Use the Blood target's x86-64-v3 settings when compiling Windows IR. Select the first LLVM executable on the configured path when multiple installations are available.

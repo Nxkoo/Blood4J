@@ -23,7 +23,7 @@ public abstract class PackageNatives extends BindingTask {
         for (String target : getTargets().get()) {
             var path = target.equals("windows-x86_64") ? input().resolve(target).resolve(module + ".dll")
                 : input().resolve("lib" + module + ".so");
-            BindingGenerator.pack(abi, module, target, path, out);
+            BindingGenerator.pack(abi, module, target, path, out, input().resolve(target).resolve("toolchain.txt"));
         }
     }
 }
