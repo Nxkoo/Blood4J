@@ -10,6 +10,8 @@
 
 The compiler emits x86-64-v3 code. Check the virtual CPU as well as the physical one. The Windows build links the dynamic Microsoft C runtime. Linux binaries require glibc. macOS, musl, ARM and virtual threads are outside this matrix.
 
+This matrix describes the existing Blood-to-Java path. The 1.2 [reverse compiler](java-to-blood.md#verification) has a separate host-native qualification gate and does not inherit platform coverage from a successful plugin or runtime test.
+
 ## Versioning
 
 A major version covers the public Java API, the Gradle extension and the meaning of generated methods. A minor version may add mappings or tasks. Patch versions preserve the source and binary contracts. Upgrade the plugin and the runtime together.
@@ -35,6 +37,14 @@ Blood 0.0.23 moved the cache for temporary workspaces out of the checkout. Build
 | Platform thread required | Dispatch calls to an executor backed by platform threads. |
 | Blood trap | Read `symbol()`, `code()` and the diagnostic message. A valid integer zero is a normal return value. |
 | Unsupported ABI type | Add an exported wrapper using supported scalars or byte slices. |
+
+## Java-to-Blood binding compatibility (1.2)
+
+A Blood `bool` uses C `bool` (Clang's C11 spelling `_Bool`), not C `int`. Generated FFM descriptors and Java methods use `JAVA_BOOLEAN` and `boolean`. With the pinned portable compiler, Win64 IR returns `zeroext i1` and accepts `i1 zeroext`; bindgen rejects missing extensions or integer substitutions. This does not expand the list of supported compiler revisions.
+
+The reverse export namespace is `j2b_`. Java wrapper names preserve the original method suffix, including internal underscores: `fooBar` becomes `j2bFooBar`, while `foo_bar` becomes `j2bFoo_bar`. An initial uppercase or underscore retains the prefix separator. Names do not change when more reverse exports are added. Ordinary Blood exports outside this namespace retain the existing snake-to-camel convention and reject collisions.
+
+The same generated mixed boolean/integer fixture was called on Windows x64 / Java 25 and Linux x64 / Java 22 and 25, including all four boolean input pairs and a pair of methods with formerly colliding names. This fixture was not run on Windows Java 22.
 
 ## Manual bindings
 

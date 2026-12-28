@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/blood4j.svg" width="100%" alt="Blood4J — Native Blood libraries for Java">
+  <img src="docs/assets/blood4j.svg" width="100%" alt="Blood4J — Native Blood and Java interoperability">
 </p>
 
 <p align="center">
@@ -17,6 +17,8 @@
 </p>
 
 Blood4J turns [Blood](https://github.com/anomalyco/blood) exports into typed Java methods. Its Gradle plugin compiles the native code, checks the ABI with Clang and packages the libraries in your application JAR. Calls use Java's Foreign Function & Memory API.
+
+Blood4J 1.2 adds the reverse direction: [write a Java kernel, export Blood source, or build a standalone executable](docs/java-to-blood.md). It supports strict scalar and read-only byte-kernel profiles. It is not a compiler for arbitrary Java applications, a bytecode translator, or a replacement for the entire JVM.
 
 **Write one function in Blood.**
 
@@ -64,9 +66,22 @@ cd Blood4J
 
 The [hello application](examples/hello) prints `42`. The [bytes application](examples/bytes) shows how to pass arrays and native memory to Blood.
 
+### Java to Blood
+
+With a full JDK and the pinned native toolchain, build the standalone kernel in the repository example:
+
+```sh
+./gradlew :reverse:installDist
+reverse/build/install/blood4j-reverse/bin/blood4j-reverse build \
+  --source examples/reverse/Score.java --class Score --method advance --output reverse/build/score
+./reverse/build/score 10 12
+```
+
+The executable prints `42`. It does not start the JVM. On Windows, use the installed `.bat` launcher and an `.exe` output path. The [reverse compiler guide](docs/java-to-blood.md) explains required tools, supported Java constructs, source/package export, and the optional native profiles. The installed CLI itself needs a full JDK to translate Java; only the compiled kernel is JVM-free.
+
 ## Installation
 
-Download the [local Maven repository for 1.1.0](https://github.com/Nxkoo/Blood4J/releases/download/v1.1.0/Blood4J-1.1.0-maven.zip) and its [SHA-256 checksum](https://github.com/Nxkoo/Blood4J/releases/download/v1.1.0/Blood4J-1.1.0-maven.zip.sha256). Verify the archive, then extract it into `vendor/blood4j` in your project. The directory should contain `dev/nxkoo/blood`. You can also build from source with `./gradlew stage` and use `build/staging`.
+Download the [local Maven repository for 1.2.0](https://github.com/Nxkoo/Blood4J/releases/download/v1.2.0/Blood4J-1.2.0-maven.zip) and its [SHA-256 checksum](https://github.com/Nxkoo/Blood4J/releases/download/v1.2.0/Blood4J-1.2.0-maven.zip.sha256). Verify the archive, then extract it into `vendor/blood4j` in your project. The directory should contain `dev/nxkoo/blood`. To use the version from a source checkout, run `./gradlew stage`, use `build/staging`, and match `gradle.properties` to the version in your consumer build.
 
 This release uses Blood 0.0.23. Rebuild native libraries and generated bindings together. The [1.0.1 archive](https://github.com/Nxkoo/Blood4J/releases/download/v1.0.1/Blood4J-1.0.1-maven.zip) remains available for Blood 0.0.19. Use matching plugin, bindgen and runtime versions.
 
@@ -94,7 +109,7 @@ In `build.gradle.kts`, choose the package and class name for the generated bindi
 ```kotlin
 plugins {
     application
-    id("dev.nxkoo.blood") version "1.1.0"
+    id("dev.nxkoo.blood") version "1.2.0"
 }
 
 application { mainClass.set("demo.Main") }
@@ -133,10 +148,13 @@ ByteOps.invert(pixels);
 
 | Blood type | Java type | Behavior |
 | --- | --- | --- |
+| `bool` (1.2+) | `boolean` | C `_Bool`; checked against the native ABI, not exposed as an integer. |
 | `i32`, `i64` | `int`, `long` | Signed integers |
 | `f32`, `f64` | `float`, `double` | Floating point |
 | `[u8]` | `byte[]` or `MemorySegment` | Arrays are copied. Native segments are borrowed for the call. |
 | `mut [u8]` | `byte[]` or `MemorySegment` | Arrays commit on success. Native writes are immediate. |
+
+Reverse exports use the `j2b_` prefix. Java bindings camelize only this prefix before a lowercase initial, preserving the rest of the source method name. For example, `fooBar` and `foo_bar` generate distinct `j2bFooBar` and `j2bFoo_bar` wrappers. An uppercase or underscore initial keeps the separator. Ordinary non-prefixed Blood exports retain the original snake-to-camel mapping.
 
 Keep the arena alive until the call returns. Blood functions must never retain or free a borrowed pointer. The runtime rejects overlapping mutable slices, inaccessible segments and read-only destinations.
 

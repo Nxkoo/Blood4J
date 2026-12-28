@@ -11,11 +11,13 @@ Use JDK 25 and an x64 host with the [native build tools](building.md). Run the f
 
 Copy `build/contract` unchanged to Linux. Use `bash verification/run-linux.sh build/contract` with Java 22 and again with Java 25 on the path. The script verifies the Windows-built JAR checksums before launching either application. Check the results against [the support matrix](compatibility.md).
 
+`verify-portable.ps1 -StagingDir verification -Blood4JVersion <version>` uses the same version and staging location for the producer and both consumers. The default staging directory is `staging` under the root build directory.
+
 For a compatibility rehearsal, keep a previously generated application JAR. Run it with the old runtime, then replace only the runtime on the classpath. Check identical output. Restore the original plugin version and repository, rebuild the consumer and confirm the old runtime is selected again.
 
 ## Version and repository
 
-The Maven group and Gradle plugin ID are both `dev.nxkoo.blood`. Update `blood4jVersion` in `gradle.properties`, the two examples, the benchmark build and the README together. Keep the current and previous versions in separate staging directories when testing upgrades. Use `-PstagingDir=next` to publish locally under `build/next`.
+The Maven group and Gradle plugin ID are both `dev.nxkoo.blood`. Update `blood4jVersion` in `gradle.properties`, the two example and benchmark settings, and the README together. The example and benchmark settings also accept `-Pblood4jVersion=<version>` for deliberate comparison against an older staged version. Keep the current and previous versions in separate staging directories when testing upgrades. Use `-PstagingDir=next` to publish locally under `build/next`.
 
 `./gradlew stage` writes a local Maven repository to `build/staging`. Inspect its POM files, plugin marker, Gradle module metadata, sources and Javadoc. The runtime has no third-party runtime dependency. The generator uses Gson at build time.
 
@@ -27,7 +29,7 @@ The build reads an ASCII-armored OpenPGP private key from `BLOOD4J_SIGNING_KEY` 
 ./gradlew --no-daemon --no-configuration-cache -PstagingDir=signed centralBundle
 ```
 
-The archive in `build/bundles` contains the runtime and generator in Maven layout. Verify all detached signatures against the release public key and compare the checksums with the staged files. The build signs the plugin and marker in the local repository as well.
+The archive in `build/bundles` contains the runtime, binding generator and reverse compiler in Maven layout. Verify all detached signatures against the release public key and compare the checksums with the staged files. The build signs the plugin and marker in the local repository as well. Run the [reverse qualification](java-to-blood.md#verification) on each claimed host before distributing the reverse CLI ZIP. The CLI ZIP and Maven repository archive are distinct artifacts.
 
 ## GitHub release archive
 
@@ -36,7 +38,7 @@ The GitHub release ZIP is a local Maven repository, not a Maven Central or Gradl
 For example, after staging, run the following from the repository root in PowerShell:
 
 ```powershell
-$zip = "Blood4J-1.1.0-maven.zip"
+$zip = "Blood4J-1.2.0-maven.zip"
 Compress-Archive -LiteralPath build/staging/dev -DestinationPath $zip
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText((Join-Path (Get-Location) "$zip.sha256"), "$hash  $zip`n")

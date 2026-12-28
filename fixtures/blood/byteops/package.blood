@@ -1,0 +1,7 @@
+Package {
+    name: "byteops"
+    version: "0.1.0"
+    src: "src"
+    caps: []
+    ffi: Ffi { symbols: ["sample", "checksum", "stamp", "mix", "trap_after_write"] }
+}

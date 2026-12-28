@@ -32,6 +32,11 @@ jobs:
             name=${pair%:*}
             bash "$tool" "$PWD/examples/$name/src/main/blood" "$PWD/build/package/$name" "${pair#*:}" build windows-x86_64
           done
+      - name: Qualify Java-to-Blood on the native Linux host
+        run: |
+          export BLOOD4J_BLOOD="$RUNNER_TEMP/blood/blood"
+          test -x "$BLOOD4J_BLOOD"
+          ./gradlew --no-daemon :reverse:nativeTest --warning-mode fail
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-inputs

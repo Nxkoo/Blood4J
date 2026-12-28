@@ -15,4 +15,6 @@ public abstract class BloodExtension {
     public abstract Property<String> getClangExecutable();
     public abstract Property<String> getDockerImage();
     public abstract Property<String> getLlvmBin();
+    /** Maximum concurrent Win64 IR compiler processes (1..8). */
+    public abstract Property<Integer> getWindowsCompilerWorkers();
 }

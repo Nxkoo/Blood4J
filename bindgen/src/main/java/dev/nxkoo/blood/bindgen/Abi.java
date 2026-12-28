@@ -1,8 +1,5 @@
 package dev.nxkoo.blood.bindgen;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-
 import javax.lang.model.SourceVersion;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,25 +9,31 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /** Public signatures in compiler order-independent form. */
 public record Abi(List<Function> functions) {
     static final Set<String> HOOKS = Set.of("blood_thread_enter", "blood_thread_leave",
         "blood_last_trap_code", "blood_last_trap_msg", "blood_cdylib_last_trap");
 
+    private static final Set<String> RESERVED = Set.of("record", "sealed", "permits", "var", "yield",
+        "getClass", "wait", "notify", "notifyAll", "hashCode", "toString", "finalize", "clone");
+    private static final Pattern WINDOWS_FUNCTION = Pattern.compile("^define dllexport ccc ((?:zeroext )?\\w+) @(\\w+)\\(([^)]*)\\).*");
+    private static final Pattern WINDOWS_HOOK = Pattern.compile("^define dllexport (?:i32 @(?:blood_thread_enter|blood_last_trap_code|blood_cdylib_last_trap)|void @blood_thread_leave|ptr @blood_last_trap_msg)\\(\\).*");
+
     public Abi {
         functions = functions.stream().sorted(Comparator.comparing(Function::symbol)).toList();
         if (functions.isEmpty()) throw new IllegalArgumentException("No @export functions found");
         Set<String> methods = new HashSet<>();
         for (Function fn : functions) {
-            requireName(fn.javaName());
-            if (!methods.add(fn.javaName())) throw new IllegalArgumentException("Duplicate Java method: " + fn.javaName());
+            String name = fn.javaName();
+            requireName(name);
+            if (!methods.add(name)) throw new IllegalArgumentException("Duplicate Java method: " + name);
         }
     }
 
     public enum Type {
         INT("int", "JAVA_INT", "i32"), LONG("long", "JAVA_LONG", "i64"),
+        BOOLEAN("boolean", "JAVA_BOOLEAN", "zeroext i1"),
         FLOAT("float", "JAVA_FLOAT", "float"), DOUBLE("double", "JAVA_DOUBLE", "double"),
         VOID("void", "", "void"), READ("byte[]", "ADDRESS, JAVA_LONG", "ptr,i64"),
         WRITE("byte[]", "ADDRESS, JAVA_LONG", "ptr,i64");
@@ -47,6 +50,7 @@ public record Abi(List<Function> functions) {
         static Type scalar(String symbol, String spelling) {
             return switch (spelling) {
                 case "void" -> VOID;
+                case "_Bool", "bool" -> BOOLEAN;
                 case "int32_t" -> INT;
                 case "int64_t" -> LONG;
                 case "float" -> FLOAT;
@@ -59,103 +63,162 @@ public record Abi(List<Function> functions) {
     public record Function(String symbol, Type result, List<Type> args) {
         public Function {
             requireName(symbol);
+            Objects.requireNonNull(result, "result");
+            if (result.bytes()) throw unsupported(symbol, result.name() + " return");
             args = List.copyOf(args);
+            int nativeSlots = 0;
+            for (Type type : args) {
+                if (type == Type.VOID) throw unsupported(symbol, "void parameter");
+                nativeSlots += type.bytes() ? 3 : type == Type.LONG || type == Type.DOUBLE ? 2 : 1;
+            }
+            // invokeExact uses a receiver slot in addition to the flattened native carriers.
+            if (nativeSlots > 254) throw unsupported(symbol, "more than 254 native JVM parameter slots");
         }
 
         public String javaName() {
-            return Pattern.compile("_([a-z])").matcher(symbol)
-                .replaceAll(m -> m.group(1).toUpperCase(Locale.ROOT));
+            // Reverse exports preserve the Java method spelling after the reserved
+            // j2b_ prefix. Replacing every underscore would merge fooBar and foo_bar.
+            // Uppercase/underscore suffixes keep the separator to preserve injectivity.
+            if (symbol.startsWith("j2b_") && symbol.length() > 4) {
+                char first = symbol.charAt(4);
+                if (first >= 'a' && first <= 'z')
+                    return "j2b" + Character.toUpperCase(first) + symbol.substring(5);
+                return symbol;
+            }
+            int underscore = symbol.indexOf('_');
+            if (underscore < 0) return symbol;
+            var name = new StringBuilder(symbol.length());
+            name.append(symbol, 0, underscore);
+            for (int i = underscore; i < symbol.length(); i++) {
+                char c = symbol.charAt(i);
+                if (c == '_' && i + 1 < symbol.length()) {
+                    char next = symbol.charAt(i + 1);
+                    if (next >= 'a' && next <= 'z') {
+                        name.append((char) (next - ('a' - 'A')));
+                        i++;
+                        continue;
+                    }
+                }
+                name.append(c);
+            }
+            return name.toString();
         }
 
         String signature() {
-            return symbol + "(" + args.stream().map(Enum::name).collect(Collectors.joining(",")) + ")->" + result;
+            var text = new StringBuilder(symbol.length() + 8 + args.size() * 6);
+            appendSignature(text);
+            return text.toString();
+        }
+
+        void appendSignature(StringBuilder text) {
+            text.append(symbol).append('(');
+            for (int i = 0; i < args.size(); i++) {
+                if (i != 0) text.append(',');
+                text.append(args.get(i).name());
+            }
+            text.append(")->").append(result.name());
         }
     }
 
+    static boolean identifier(String word) {
+        if (word == null || word.isEmpty()) return false;
+        char first = word.charAt(0);
+        if (!asciiLetter(first) && first != '_') return false;
+        for (int i = 1; i < word.length(); i++) {
+            char c = word.charAt(i);
+            if (!asciiLetter(c) && c != '_' && (c < '0' || c > '9')) return false;
+        }
+        return true;
+    }
+
+    private static boolean asciiLetter(char c) {
+        return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z';
+    }
+
     static void requireName(String word) {
-        if (!word.matches("[a-zA-Z_][a-zA-Z_0-9]*") || SourceVersion.isKeyword(word)
-            || Set.of("record", "sealed", "permits", "var", "yield", "getClass", "wait", "notify",
-                "notifyAll", "hashCode", "toString", "finalize", "clone").contains(word)) {
+        if (!identifier(word) || SourceVersion.isKeyword(word) || RESERVED.contains(word)) {
             throw new IllegalArgumentException("Rename invalid or reserved Java identifier: " + word);
         }
     }
 
     static IllegalArgumentException unsupported(String symbol, String spelling) {
         return new IllegalArgumentException(symbol + ": unsupported ABI type '" + spelling
-            + "'. Export a signed scalar or a named [u8] slice.");
+            + "'. Export a supported scalar or a named [u8] slice.");
     }
 
     /** Read only external declarations in the primary translation unit. */
     public static Abi read(Path ast) throws IOException {
-        List<Function> functions = new ArrayList<>();
-        try (var reader = Files.newBufferedReader(ast)) {
-            var root = JsonParser.parseReader(reader).getAsJsonObject();
-            for (var node : root.getAsJsonArray("inner")) {
-                var declaration = node.getAsJsonObject();
-                if (!kind(declaration, "FunctionDecl") || declaration.has("isImplicit")
-                    || declaration.getAsJsonObject("loc").has("includedFrom")
-                    || !declaration.has("storageClass") || !"extern".equals(declaration.get("storageClass").getAsString())) continue;
-                String symbol = declaration.get("name").getAsString();
-                if (HOOKS.contains(symbol)) continue;
-                String type = spelling(declaration);
-                if (declaration.has("variadic") || !type.contains(" (")) throw unsupported(symbol, type);
-                Type result = Type.scalar(symbol, type.substring(0, type.indexOf(" (")));
-                var params = new ArrayList<JsonObject>();
-                if (declaration.has("inner")) for (var arg : declaration.getAsJsonArray("inner")) {
-                    if (kind(arg.getAsJsonObject(), "ParmVarDecl")) params.add(arg.getAsJsonObject());
-                }
-                var args = new ArrayList<Type>();
-                for (int i = 0; i < params.size(); i++) {
-                    var p = params.get(i);
-                    String c = spelling(p);
-                    if (c.equals("const uint8_t *") || c.equals("uint8_t *")) {
-                        if (++i >= params.size() || !p.has("name")) throw unsupported(symbol, c);
-                        String name = p.get("name").getAsString();
-                        var next = params.get(i);
-                        if (!name.endsWith("_ptr") || !next.has("name") ||
-                            !next.get("name").getAsString().equals(name.substring(0, name.length()-4) + "_len") ||
-                            !spelling(next).equals("size_t")) throw unsupported(symbol, c + " without matching length");
-                        String width = next.getAsJsonObject("type").get("desugaredQualType").getAsString();
-                        if (!Set.of("unsigned long", "unsigned long long").contains(width)) throw unsupported(symbol, width);
-                        args.add(c.startsWith("const") ? Type.READ : Type.WRITE);
-                    } else {
-                        args.add(Type.scalar(symbol, c));
-                    }
-                }
-                functions.add(new Function(symbol, result, args));
-            }
-        }
-        return new Abi(functions);
+        return ClangAstReader.read(ast);
     }
-
-    private static boolean kind(JsonObject node, String kind) { return kind.equals(node.get("kind").getAsString()); }
-    private static String spelling(JsonObject node) { return node.getAsJsonObject("type").get("qualType").getAsString(); }
 
     public void verifyWindows(Path definitions) throws IOException {
-        Map<String, String> exports = new TreeMap<>();
-        Pattern fn = Pattern.compile("^define dllexport ccc (\\w+) @(\\w+)\\(([^)]*)\\).*");
-        for (String line : Files.readAllLines(definitions)) {
-            var match = fn.matcher(line);
-            if (!match.matches()) continue;
-            String parameters = Arrays.stream(match.group(3).split(",")).map(x -> x.strip().split(" ")[0])
-                .collect(Collectors.joining(","));
-            exports.put(match.group(2), match.group(1) + "(" + parameters + ")");
+        Map<String, String> exports = new HashMap<>();
+        try (var reader = Files.newBufferedReader(definitions)) {
+            for (String line; (line = reader.readLine()) != null;) {
+                if (WINDOWS_HOOK.matcher(line).matches()) continue;
+                var match = WINDOWS_FUNCTION.matcher(line);
+                if (!match.matches()) {
+                    if (line.startsWith("define dllexport "))
+                        throw new IllegalArgumentException("Unrecognized Win64 export definition: " + line);
+                    continue;
+                }
+                String parameters = windowsParameters(match.group(3));
+                if (exports.putIfAbsent(match.group(2), match.group(1) + "(" + parameters + ")") != null)
+                    throw new IllegalArgumentException("Duplicate Win64 export: " + match.group(2));
+            }
         }
         for (Function f : functions) {
-            String expected = f.result.llvm + "(" + f.args.stream().map(t -> t.llvm).collect(Collectors.joining(",")) + ")";
+            var expected = new StringBuilder(f.result.llvm).append('(');
+            for (int i = 0; i < f.args.size(); i++) {
+                if (i != 0) expected.append(',');
+                expected.append(f.args.get(i).llvm);
+            }
+            expected.append(')');
             String actual = exports.remove(f.symbol);
-            if (!expected.equals(actual)) throw new IllegalArgumentException("Win64 ABI mismatch for " + f.symbol +
+            if (!expected.toString().equals(actual)) throw new IllegalArgumentException("Win64 ABI mismatch for " + f.symbol +
                 ": expected " + expected + ", got " + actual);
         }
-        if (!exports.isEmpty()) throw new IllegalArgumentException("Unexpected Win64 exports: " + exports.keySet());
+        if (!exports.isEmpty()) throw new IllegalArgumentException("Unexpected Win64 exports: " + new TreeSet<>(exports.keySet()));
     }
 
-    public String exports() { return functions.stream().map(Function::signature).collect(Collectors.joining(";")); }
+    private static String windowsParameters(String text) {
+        if (text.isBlank()) return "";
+        var parameters = new StringBuilder(text.length());
+        for (int start = 0; start < text.length();) {
+            int end = text.indexOf(',', start);
+            if (end < 0) end = text.length();
+            String arg = text.substring(start, end).strip();
+            if (arg.isEmpty() || end + 1 == text.length() && end < text.length())
+                throw new IllegalArgumentException("Malformed Win64 export arguments: " + text);
+            if (parameters.length() > 0) parameters.append(',');
+            // Return attributes precede the type; argument attributes follow it.
+            if (arg.startsWith("i1 zeroext ")) parameters.append("zeroext i1");
+            else {
+                int space = arg.indexOf(' ');
+                parameters.append(arg, 0, space < 0 ? arg.length() : space);
+            }
+            start = end + 1;
+        }
+        return parameters.toString();
+    }
+
+    public String exports() {
+        var text = new StringBuilder();
+        for (Function f : functions) {
+            if (!text.isEmpty()) text.append(';');
+            f.appendSignature(text);
+        }
+        return text.toString();
+    }
     public String hash() { return digest(exports().getBytes(StandardCharsets.UTF_8)); }
 
     static String digest(byte[] bytes) {
+        return HexFormat.of().formatHex(sha256().digest(bytes));
+    }
+
+    static MessageDigest sha256() {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new AssertionError(e);
         }

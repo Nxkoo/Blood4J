@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.0
+
+### Java to Blood
+
+- Add the separate `reverse` module to translate supported Java scalar and read-only byte kernels into inspectable Blood source, export a Blood package, run a kernel natively, or build a standalone host executable.
+- Type-check source with the JDK before lowering it; reject unsupported constructs instead of silently interpreting or changing them. The standalone executable does not start a JVM.
+- Preserve Java integer overflow, promotion, masked shifts, short-circuit booleans and the documented kernel ABI. Support attributed compile-time constants and selected intrinsics.
+- Offer opt-in scalar branchless and read-only byte-array mismatch/equality profiles; the SIMD paths are workload-specific, not default or universal speedups.
+- Offer an explicit trusted AOT cache with bounded admission and native artifact integrity checks. Contain Windows native child processes in a Job object.
+
+### Blood to Java
+
+- Add boolean ABI support and deterministic reverse-export binding names for the generated FFM bindings.
+- Offer explicit bounded byte-slice workspace reuse for eligible repeated calls; ordinary calls retain their existing contract.
+- Keep the plugin and runtime on the pinned Blood 0.0.23 toolchain and include the new reverse library in local Maven staging. Package the reverse CLI separately.
+
+See the [Java-to-Blood contract](docs/java-to-blood.md) and [compatibility matrix](docs/compatibility.md). Version 1.2.0 is not a general JVM replacement; native kernel support and performance depend on the selected profile and platform.
+
 ## 1.1.0
 
 - Build native libraries with pinned Blood 0.0.23 instead of 0.0.19. Rebuild application native libraries and generated bindings together.

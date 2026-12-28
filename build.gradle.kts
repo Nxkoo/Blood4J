@@ -16,7 +16,7 @@ tasks.wrapper {
     distributionSha256Sum = "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b"
 }
 
-val packages = listOf("runtime", "bindgen", "gradle-plugin")
+val packages = listOf("runtime", "bindgen", "gradle-plugin", "reverse")
 val staging = layout.buildDirectory.dir(providers.gradleProperty("stagingDir").orElse("staging"))
 configure(packages.map { project(":$it") }) {
     apply(plugin = "java-library")
@@ -50,7 +50,9 @@ configure(packages.map { project(":$it") }) {
         publications.withType<MavenPublication>().configureEach {
             pom {
                 name.set("Blood4J $moduleName")
-                description.set("Java bindings for native Blood libraries")
+                description.set(if (moduleName == "reverse")
+                    "Compile supported Java kernels to Blood source and native code"
+                else "Java bindings for native Blood libraries")
                 url.set("https://github.com/Nxkoo/Blood4J")
                 licenses { license {
                     name.set("Apache License, Version 2.0")
@@ -85,7 +87,7 @@ tasks.register("stage") {
 
 tasks.register<Zip>("centralBundle") {
     group = "publishing"
-    description = "Assemble signed runtime and generator artifacts for local inspection."
+    description = "Assemble signed library artifacts for local inspection."
     dependsOn("stage")
     val keyAvailable = providers.environmentVariable("BLOOD4J_SIGNING_KEY").isPresent
     val release = project.version.toString()
@@ -93,8 +95,8 @@ tasks.register<Zip>("centralBundle") {
     archiveFileName.set("blood4j-$release-central.zip")
     destinationDirectory.set(layout.buildDirectory.dir("bundles"))
     from(staging) {
-        listOf("runtime", "bindgen").forEach {
-            include("dev/nxkoo/blood/$it/$release/*")
+        listOf("runtime", "bindgen", "reverse").forEach { module ->
+            include("dev/nxkoo/blood/$module/$release/*")
         }
         exclude("**/*.asc.*")
     }

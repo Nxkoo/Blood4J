@@ -3,19 +3,27 @@
 param(
     [string]$Java22Home,
     [switch]$SkipBuild,
-    [string]$ReportDir
+    [string]$ReportDir,
+    [ValidateNotNullOrEmpty()][string]$StagingDir = 'staging',
+    [string]$Blood4JVersion
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 if (!$ReportDir) { $ReportDir = Join-Path $root 'build/contract' }
 $out = (New-Item -ItemType Directory -Force -Path $ReportDir).FullName
-$repo = Join-Path $root 'build/staging'
+$build = if ($env:BLOOD4J_BUILD_ROOT) {
+    Join-Path ([IO.Path]::GetFullPath($env:BLOOD4J_BUILD_ROOT, $root)) 'blood4j/build'
+} else {
+    Join-Path $root 'build'
+}
+$repo = [IO.Path]::GetFullPath($StagingDir, $build)
+$versionArgs = if ($Blood4JVersion) { @("-Pblood4jVersion=$Blood4JVersion") }
 
 if (!$SkipBuild) {
-    & "$root/gradlew.bat" -p $root stage
+    & "$root/gradlew.bat" -p $root "-PstagingDir=$repo" @versionArgs stage
     foreach ($sample in @('hello','bytes')) {
-        & "$root/gradlew.bat" -p "$root/examples/$sample" "-Pstaging=$repo" -Pportable installDist check
+        & "$root/gradlew.bat" -p "$root/examples/$sample" "-Pstaging=$repo" @versionArgs -Pportable installDist check
     }
 }
 $hello = "$root/examples/hello/build/install/hello/lib"

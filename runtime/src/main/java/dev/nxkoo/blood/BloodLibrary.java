@@ -24,10 +24,16 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 public final class BloodLibrary {
     private static final ConcurrentHashMap<Path, BloodLibrary> IMAGES = new ConcurrentHashMap<>();
     private static final int TRAP_BUFFER_BYTES = 1024; // __blood_export_err in Blood 0.0.23
+    private static final FunctionDescriptor INT_BINARY = FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT);
+    private static final FunctionDescriptor UNSIGNED_LONG_TO_INT = FunctionDescriptor.of(JAVA_INT, JAVA_LONG);
     private final Path path;
     private final SymbolLookup symbols;
     private final MethodHandle enter, leave, lastTrap, trapCode, trapMessage;
     private final ThreadLocal<Boolean> attached = new ThreadLocal<>();
+    // Fixed-signature successful bindings only: arbitrary public resolve() descriptors
+    // and missing symbols are not memoized.
+    private final ConcurrentHashMap<String, MethodHandle> intBinaryTargets = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, MethodHandle> unsignedLongTargets = new ConcurrentHashMap<>();
 
     public static BloodLibrary load(Path file) throws IOException {
         Path real = file.toRealPath();
@@ -50,6 +56,12 @@ public final class BloodLibrary {
         var address = symbols.find(name).orElseThrow(() ->
             new IllegalArgumentException("Missing native symbol '" + name + "' in " + path));
         return Linker.nativeLinker().downcallHandle(address, type);
+    }
+
+    private MethodHandle fixedBinding(ConcurrentHashMap<String, MethodHandle> targets, String symbol,
+                                      FunctionDescriptor descriptor) {
+        MethodHandle target = targets.get(symbol);
+        return target != null ? target : targets.computeIfAbsent(symbol, key -> resolve(key, descriptor));
     }
 
     /** Attach the calling platform thread for a group of calls. Close on that same thread. */
@@ -103,6 +115,11 @@ public final class BloodLibrary {
             if (closed) throw new IllegalStateException("Blood session is closed");
         }
 
+        /** Guard a generated or manual downcall before invoking its native target. */
+        public void requireActive() {
+            checkOpen();
+        }
+
         /** Read this thread's trap record immediately after a generated downcall. */
         public void checkTrap(String symbol) {
             checkOpen();
@@ -116,7 +133,7 @@ public final class BloodLibrary {
         /** The symbol must have C signature int32_t(int32_t, int32_t). */
         public IntBinaryOperator bindIntBinary(String symbol) {
             checkOpen();
-            MethodHandle target = resolve(symbol, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT));
+            MethodHandle target = fixedBinding(intBinaryTargets, symbol, INT_BINARY);
             return (a, b) -> {
                 checkOpen();
                 try {
@@ -130,7 +147,7 @@ public final class BloodLibrary {
         /** The symbol must have C signature int32_t(uint64_t). */
         public LongToIntFunction bindUnsignedLongToInt(String symbol) {
             checkOpen();
-            MethodHandle target = resolve(symbol, FunctionDescriptor.of(JAVA_INT, JAVA_LONG));
+            MethodHandle target = fixedBinding(unsignedLongTargets, symbol, UNSIGNED_LONG_TO_INT);
             return index -> {
                 checkOpen();
                 try {

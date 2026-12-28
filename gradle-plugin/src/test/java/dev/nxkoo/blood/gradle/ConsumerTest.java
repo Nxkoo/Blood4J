@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,7 +22,8 @@ class ConsumerTest {
 
     private GradleRunner gradle(String... tasks) {
         var args = new java.util.ArrayList<>(java.util.List.of(tasks));
-        args.addAll(java.util.List.of("--configuration-cache", "--max-workers=2", "--console=plain"));
+        args.addAll(java.util.List.of("--configuration-cache", "--max-workers=1", "--console=plain"));
+        if (Boolean.getBoolean("blood4j.testOffline")) args.add("--offline");
         return GradleRunner.create().withProjectDir(root.toFile()).withArguments(args).forwardOutput();
     }
 
@@ -57,8 +59,12 @@ class ConsumerTest {
             }
             """;
         Files.writeString(main, java);
-        var first = gradle("clean", "run", "installDist", "check").build();
+        var first = gradle("clean", "run", "installDist", "check", "--build-cache").build();
         assertTrue(first.getOutput().contains("result=42"));
+        var cleanCache = gradle("clean", "run", "installDist", "--build-cache").build();
+        assertTrue(cleanCache.getOutput().contains("result=42"));
+        assertEquals(TaskOutcome.SUCCESS, cleanCache.task(":compileBlood").getOutcome());
+        assertEquals(TaskOutcome.FROM_CACHE, cleanCache.task(":generateBloodBindings").getOutcome());
         gradle("run").build();
         BuildResult second = gradle("run").build();
         assertTrue(second.getOutput().contains("Reusing configuration cache"));
@@ -66,6 +72,24 @@ class ConsumerTest {
         assertEquals(TaskOutcome.UP_TO_DATE, second.task(":generateBloodBindings").getOutcome());
         Files.writeString(main, java.replace("20, 22", "30, 12"));
         assertEquals(TaskOutcome.UP_TO_DATE, gradle("run").build().task(":compileBlood").getOutcome());
+        Path generated = root.resolve("build/generated/sources/blood4j/main/blood/Bindings.java");
+        byte[] bindings = Files.readAllBytes(generated);
+        Files.writeString(source, original.replace("-> i32 { a + b }", "-> i32 { a + b + 1 }"));
+        var implementationEdit = gradle("run").build();
+        assertTrue(implementationEdit.getOutput().contains("result=43"));
+        assertEquals(TaskOutcome.SUCCESS, implementationEdit.task(":compileBlood").getOutcome());
+        assertTrue(Set.of(TaskOutcome.SUCCESS, TaskOutcome.UP_TO_DATE).contains(implementationEdit.task(":validateBloodAbi").getOutcome()));
+        assertEquals(TaskOutcome.UP_TO_DATE, implementationEdit.task(":generateBloodBindings").getOutcome());
+        assertEquals(TaskOutcome.UP_TO_DATE, implementationEdit.task(":compileJava").getOutcome());
+        assertEquals(TaskOutcome.SUCCESS, implementationEdit.task(":packageBloodNatives").getOutcome());
+        assertArrayEquals(bindings, Files.readAllBytes(generated));
+
+        var rawAbi = root.resolve("build/blood4j/native/linux-x86_64.json");
+        byte[] validAbi = Files.readAllBytes(rawAbi);
+        Files.writeString(rawAbi, "{ malformed raw ABI");
+        var rejected = gradle("generateBloodBindings", "-x", "compileBlood").buildAndFail();
+        assertEquals(TaskOutcome.FAILED, rejected.task(":validateBloodAbi").getOutcome());
+        Files.write(rawAbi, validAbi);
         Path dist = root.resolve("build/install/sample/lib");
         Path jar = dist.resolve("sample.jar");
         assertEquals("result=42", launch(dist, true).strip());
@@ -102,7 +126,6 @@ class ConsumerTest {
         Files.writeString(source, original.replace("-> i32 { a + b }", "-> i64 { a.to_i64() + b.to_i64() }"));
         var changed = gradle("compileJava").buildAndFail();
         assertEquals(TaskOutcome.FAILED, changed.task(":compileJava").getOutcome());
-        Path generated = root.resolve("build/generated/sources/blood4j/main/blood/Bindings.java");
         assertTrue(Files.readString(generated).contains("long add("));
         Files.writeString(source, original.replace("add", "sum"));
         Path manifest = root.resolve("src/main/blood/package.blood");

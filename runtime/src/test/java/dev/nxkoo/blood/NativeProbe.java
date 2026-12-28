@@ -23,6 +23,7 @@ public final class NativeProbe {
             case "missing" -> missing(library, file);
             case "lifecycle" -> lifecycle(library, file);
             case "concurrency" -> concurrency(library);
+            case "hotScopes" -> hotScopes(library);
             default -> throw new IllegalArgumentException(args[1]);
         }
         System.out.println("PASS " + args[1] + " " + System.getProperty("os.name") + " " + Runtime.version());
@@ -88,6 +89,56 @@ public final class NativeProbe {
         try (var next = library.attach()) {
             check(next.bindUnsignedLongToInt("element_at").applyAsInt(0) == 11, "reattach");
         }
+    }
+
+    private static void hotScopes(BloodLibrary library) throws Exception {
+        var type = java.lang.foreign.FunctionDescriptor.of(
+            java.lang.foreign.ValueLayout.JAVA_INT,
+            java.lang.foreign.ValueLayout.JAVA_INT,
+            java.lang.foreign.ValueLayout.JAVA_INT);
+        var raw = library.resolve("add", type);
+        BloodLibrary.Session previous = null;
+        IntBinaryOperator previousAdd = null;
+        for (int iteration = 0; iteration < 64; iteration++) {
+            BloodLibrary.Session current = library.attach();
+            try (current) {
+                current.requireActive();
+                if (previous != null) {
+                    expect(IllegalStateException.class, previous::requireActive);
+                    IntBinaryOperator stale = previousAdd;
+                    expect(IllegalStateException.class, () -> stale.applyAsInt(1, 2));
+                    previous.close(); // must not clear this thread's newer attachment
+                }
+                expect(IllegalStateException.class, library::attach);
+                var wrongThread = new FutureTask<>(() -> expect(IllegalStateException.class, current::requireActive));
+                Thread.ofPlatform().start(wrongThread);
+                wrongThread.get(5, TimeUnit.SECONDS);
+                // The raw generated path guards owner/open before downcall, and
+                // always reads native trap state immediately after the target.
+                current.requireActive();
+                try {
+                    int value = (int) raw.invokeExact(iteration, -iteration);
+                    current.checkTrap("add");
+                    check(value == 0, "checked generated zero");
+                } catch (Throwable failure) {
+                    throw new AssertionError("direct scoped invocation", failure);
+                }
+                for (int i = 0; i < 8; i++) {
+                    expect(IllegalArgumentException.class, () -> current.bindIntBinary("absent_symbol"));
+                    var add = current.bindIntBinary("add");
+                    var at = current.bindUnsignedLongToInt("element_at");
+                    check(add.applyAsInt(i, -i) == 0, "repeated fixed binding zero");
+                    var trap = expect(BloodTrapException.class, () -> at.applyAsInt(500L));
+                    check(trap.code() > 0 && trap.getMessage().contains("index 500 "), "trap after cached binding");
+                    check(at.applyAsInt(2) == 33 && add.applyAsInt(40, 2) == 42, "recovery after cached binding");
+                    previousAdd = add;
+                }
+            }
+            current.close(); // owner can close idempotently
+            expect(IllegalStateException.class, current::requireActive);
+            previous = current;
+        }
+        System.out.println("64 scoped attachments, 512 cached-bind traps and recoveries");
     }
 
     private static void concurrency(BloodLibrary library) throws Exception {

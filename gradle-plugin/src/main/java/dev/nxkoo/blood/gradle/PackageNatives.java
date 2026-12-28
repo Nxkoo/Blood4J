@@ -1,6 +1,7 @@
 package dev.nxkoo.blood.gradle;
 
 import dev.nxkoo.blood.bindgen.BindingGenerator;
+import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.tasks.*;
 import org.gradle.work.DisableCachingByDefault;
@@ -10,6 +11,8 @@ import java.nio.file.Files;
 @DisableCachingByDefault(because = "Native binaries stay local")
 public abstract class PackageNatives extends BindingTask {
     @Input public abstract ListProperty<String> getTargets();
+    // Local-only task: retain distinct target paths, including both toolchain.txt records.
+    @InputFiles @PathSensitive(PathSensitivity.ABSOLUTE) public abstract ConfigurableFileCollection getNativeInputs();
 
     @TaskAction public void assemble() throws IOException {
         var out = resetOutput();

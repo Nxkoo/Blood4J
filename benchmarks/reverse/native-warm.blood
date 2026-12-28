@@ -1,0 +1,33 @@
+// Independent native harness only; both kernels are generated from ByteScan.java.
+namespace j2b
+
+@overflow(wrap)
+pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args();
+        if args.len() != 4 { fail std.Malformed { at: 0 }; }
+        let bytes = std.sys.Fs.read_regular_bounded_nofollow(args[0], 8388608u64)?;
+        if bytes.len() == 0 { fail std.Malformed { at: 0 }; }
+        if args[1] != "countNonZero" && args[1] != "signedSum" { fail std.Malformed { at: 1 }; }
+        let count = args[1] == "countNonZero";
+        let w = std.num.parse_i64(args[2])?;
+        let m = std.num.parse_i64(args[3])?;
+        if w < 1 || m < 1 || w > 256 || m > 256 { fail std.Malformed { at: 2 }; }
+        let warm = w.to_u64();
+        let total = (w + m).to_u64();
+        let check: u64 = 0;
+        let at = 314159u64 % bytes.len();
+        let start: u64 = 0;
+        for i in 0..total {
+            if i == warm { start = std.sys.Clock.now(); check = 0u64; }
+            let original = bytes.byte(at);
+            bytes.set(at, original ^ 1u8);
+            let value = if count { j2b_countNonZero(bytes.view_of()) } else { j2b_signedSum(bytes.view_of()) };
+            bytes.set(at, original);
+            check = check * 33u64 + value.to_u64();
+            at = (at + 104729u64 + (value.to_u64() & 7u64)) % bytes.len();
+        }
+        let elapsed = std.sys.Clock.now() - start;
+        std.sys.Stdio.write_out("CHECK $check NS $elapsed\n")?;
+    }
+}

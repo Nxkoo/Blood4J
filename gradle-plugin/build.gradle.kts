@@ -38,6 +38,7 @@ tasks.test {
     val staged = rootProject.layout.buildDirectory.dir(providers.gradleProperty("stagingDir").orElse("staging"))
     systemProperty("staging", staged.get().asFile.toURI().toString())
     systemProperty("release", project.version.toString())
+    systemProperty("blood4j.testOffline", gradle.startParameter.isOffline)
     val llvm = rootProject.file(".gradle/toolchains/llvm-21.1.8/bin")
     if (llvm.isDirectory && System.getenv("BLOOD4J_LLVM_BIN") == null)
         environment("BLOOD4J_LLVM_BIN", llvm.absolutePath)

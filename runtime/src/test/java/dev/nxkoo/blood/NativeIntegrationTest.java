@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NativeIntegrationTest {
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"recovery", "missing", "lifecycle", "concurrency"})
+    @ValueSource(strings = {"recovery", "missing", "lifecycle", "concurrency", "hotScopes"})
     void nativeContract(String scenario) throws Exception {
         boolean windows = System.getProperty("os.name").startsWith("Windows");
         Path nativeDir = Path.of(System.getProperty("blood4j.nativeDir"));

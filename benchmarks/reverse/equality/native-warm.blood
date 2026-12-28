@@ -1,0 +1,55 @@
+namespace j2b
+@overflow(wrap)
+pub fn main() -> u8 {
+    provide {std.sys.Host} {
+        try {
+            let args = std.os.args()
+            if args.len() != 1u64 { return 1u8 }
+            let data = std.sys.Fs.read_regular_bounded_nofollow(args[0], 1048600u64)?
+            if data.len() != 1048600u64 { return 2u8 }
+            let sizes:[u64;8] = [8u64,17u64,31u64,63u64,129u64,4097u64,65537u64,1048583u64]
+            for round in 0u64..2u64 {
+              for size in sizes {
+                for pattern in 0u64..5u64 {
+                    let a = std.bytes.Bytes.new()
+                    let b = std.bytes.Bytes.new()
+                    let rightLen = if pattern==4u64 {size+1u64} else {size}
+                    a.resize(size,0u8)
+                    b.resize(rightLen,0u8)
+                    a.copy_from_slice(0u64,data.view_of(),0u64,size)
+                    b.copy_from_slice(0u64,data.view_of(),0u64,rightLen)
+                    let runs = if size < 1024u64 {131072u64} else if size < 65536u64 {16384u64}
+                        else if size < 1048576u64 {2048u64}
+                        else if pattern==1u64 || pattern==4u64 {8192u64} else {192u64}
+                    let lead = runs/2u64
+                    let check:u64 = 0u64
+                    let t:u64 = 0u64
+                    for i in 0u64..(lead+runs) {
+                        if i == lead {
+                            if round==1u64 { t=std.sys.Clock.now() }
+                            check=0u64
+                        }
+                        let index = if pattern==1u64 {0u64} else if pattern==2u64 {size/2u64}
+                            else if pattern==3u64 {size-1u64} else {(i*31u64+7u64)%size}
+                        let orig = b.byte(index)
+                        let delta = (i%127u64+1u64).to_u8()
+                        let editBoth = pattern==0u64 || pattern==4u64
+                        if editBoth { a.set(index,orig^delta) }
+                        b.set(index,orig^delta)
+                        let actual = jimpl_same(a.view_of(),b.view_of())
+                        if actual != (pattern==0u64) { return 4u8 }
+                        if editBoth { a.set(index,orig) }
+                        b.set(index,orig)
+                        check=check*33u64+(if actual {1u64} else {0u64})
+                    }
+                    if round==1u64 {
+                        let elapsed=std.sys.Clock.now()-t
+                        std.sys.Stdio.write_out("RESULT $size $pattern $runs $check $elapsed\n")?
+                    }
+                }
+              }
+            }
+            0u8
+        } catch {std.sys.IoError{kind,path} => {std.sys.Stdio.eprintln("I/O $kind $path");3u8}}
+    }
+}
